@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>RefTown search settings</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 3rem auto; padding: 0 1rem; color: #1d2733; }
+  h1 { font-size: 1.4rem; }
+  label { display: block; font-weight: 600; margin-bottom: .3rem; }
+  input { width: 100%; box-sizing: border-box; font: inherit; padding: .5rem; border: 1px solid #8a97a5; border-radius: 4px; }
+  button { font: inherit; margin: .8rem .5rem 0 0; padding: .4rem 1rem; }
+  p.note { color: #4d5a68; font-size: .9rem; }
+</style>
+<h1>RefTown search settings</h1>
+<form>
+  <label for="key">Anthropic API key</label>
+  <input id="key" type="password" autocomplete="off" spellcheck="false">
+  <button>Save</button><button type="button" id="remove">Remove key</button>
+  <span id="status" role="status"></span>
+</form>
+<p class="note">The key is stored in this Chrome profile, unencrypted, and is sent only to Anthropic. Use a key with a low spending limit.</p>
+<p class="note">Each search sends Anthropic the words you typed and RefTown's menu choices. The lists of officials, teams and locations stay in your browser.</p>
+<script src="options.js"></script>
+</html>

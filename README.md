@@ -1,23 +1,44 @@
 # reftown-search-extension
 
-Turns a plain-language request into a RefTown search on the Games or Officials page.
-This is the interpreter only; the Chrome extension will wrap it.
+A Chrome extension that adds a plain-language search box to RefTown's Games and Officials pages.
 
-1. `src/interpret.js` sends the request to Claude with the field list (`fields.js`, `prompt.js`)
-   and gets back labels and typed names (`schema.js`), never RefTown parameters.
-2. `src/build.js` checks every value, matches names to RefTown ids (`names.js`) and builds the
-   request, display settings included. Anything it can't match stops the search with a message.
-3. For officials picked by their games, `src/collect.js` runs the games search first and
-   gathers the officials' ids; `withOfficials()` then restricts the roster to them.
-
-The lists of officials, teams and locations stay in the browser. The prompt holds only menu
-labels and the competition names.
+## Install
 
     npm install
-    npm test          # no network
-    npm run eval      # sends eval/cases.js to the model; needs ANTHROPIC_API_KEY
+    npm run build
 
-RefTown behavior the code depends on (checked on the live site, 2026-12-29):
+In Chrome open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and pick
+the `dist` folder. Click the extension's toolbar icon and save an Anthropic API key. Then open
+Schedule > Games or Directories > Officials on RefTown.
+
+After a `git pull`, run `npm install && npm run build` again, click the reload arrow on the
+extension's card, and reload the RefTown page.
+
+## How it works
+
+1. `extension/content.js` draws the box and reads the form's menus and name lists off the page
+   (`src/page.js`). On Officials the name lists come from the Games page, kept 30 minutes per tab.
+2. `extension/background.js` holds the API key and sends the request to Claude with the field
+   list (`src/fields.js`, `src/prompt.js`). It gets back labels and typed names
+   (`src/schema.js`), never RefTown parameters.
+3. `src/build.js` checks every value, matches names to RefTown ids (`src/names.js`) and builds
+   the search, display settings included. Anything it can't match stops the search with a message.
+4. For officials picked by their games, `src/collect.js` runs the games search first and gathers
+   the officials' ids; `withOfficials()` then restricts the roster to them.
+
+The lists of officials, teams and locations stay in the browser. Claude gets the words typed,
+the menu choices and the competition names. The extension only runs searches and
+changes nothing on RefTown.
+
+## Tests
+
+    npm test               # no network
+    npm run test:browser   # the built extension in Chromium, stand-in RefTown; needs Playwright
+    npm run eval           # sends eval/cases.js to Claude; needs ANTHROPIC_API_KEY
+
+Use made-up people in tests and cases. Real officials are often minors.
+
+## RefTown behavior the code depends on (checked on the live site, 2026-12-29)
 
 - Without `Search=Search`, the user's saved filters are merged in.
 - Columns are exactly the `Show*` flags sent; none sent means none shown.

@@ -8,6 +8,9 @@
 //   collect   a games search whose officials must be gathered first (Officials page only)
 //   problems  text for the person; nothing should run while there are any
 //   choices   [{ field, typed, matches }] where a name fits several people
+//   matched   text naming each person a typed name was taken to mean, when it isn't obvious
+//
+// ctx.picks  { 'field:typed name': id }, the person's answers to earlier choices
 
 import { GAME_FIELDS, OFFICIAL_FIELDS, LICENSES, GAME_VIEWS, GAME_SORTS, GAME_OPTIONS, OFFICIAL_COLUMNS, OFFICIAL_SORTS, DEFAULT_COLUMNS } from './fields.js';
 import { matchPerson, matchEntries, norm } from './names.js';
@@ -29,17 +32,21 @@ const clock = (hhmm) => {
 };
 
 function compile(filters, fields, ctx, options, out) {
-  const { params, problems, choices } = out;
+  const { params, problems, choices, matched } = out;
   const bad = (field, v) => problems.push(`I don't recognize "${v}" as a value for ${field.replace(/_/g, ' ')}.`);
   const set = (k, v) => {
     if (k in params && String(params[k]) !== String(v)) problems.push(`The request sets ${k} twice.`);
     params[k] = v;
   };
   const person = (field, typed, people) => {
+    const picked = ctx.picks?.[`${field}:${typed}`];
+    if (picked !== undefined) return people.find((p) => String(p.id) === String(picked)) ?? null;
     const hits = matchPerson(typed, people);
     if (!hits.length) problems.push(`I can't find anyone named "${typed}".`);
     if (hits.length > 1) choices.push({ field, typed, matches: hits.map(({ id, name }) => ({ id, name })) });
-    return hits.length === 1 ? hits[0] : null;
+    if (hits.length !== 1) return null;
+    if (hits[0].score < 0.999) matched.push(`"${typed}" is ${hits[0].name}`);
+    return hits[0];
   };
   const menu = (field, param, v) => {
     const hit = (options[param] ?? []).find((o) => norm(o.label) === norm(v));
@@ -125,7 +132,7 @@ function finish(plan) {
 }
 
 export function buildGames(answer, ctx) {
-  const out = { target: 'games.asp', params: { Search: 'Search' }, problems: [], choices: [] };
+  const out = { target: 'games.asp', params: { Search: 'Search' }, problems: [], choices: [], matched: [] };
   compile(answer.filters, GAME_FIELDS, ctx, ctx.options, out);
   const d = answer.display;
   Object.assign(out.params, { GameView: GAME_VIEWS[d.view] ?? 0, AltSort: GAME_SORTS[d.sort] ?? 'Date/Time' });
@@ -135,7 +142,7 @@ export function buildGames(answer, ctx) {
 }
 
 export function buildOfficials(answer, ctx) {
-  const out = { target: 'roster.asp', params: { Search: 'Search', Active: 'Active' }, problems: [], choices: [] };
+  const out = { target: 'roster.asp', params: { Search: 'Search', Active: 'Active' }, problems: [], choices: [], matched: [] };
   // Active officials only, on every search, unless the request says otherwise (Bill, 2026-12-29).
   if (answer.filters.some((f) => f.field === 'status')) delete out.params.Active;
   compile(answer.filters, OFFICIAL_FIELDS, ctx, ctx.options, out);
@@ -148,7 +155,7 @@ export function buildOfficials(answer, ctx) {
   out.params.PerPage = d.page_size || 100;
 
   if (answer.game_filters.length) {
-    const games = { target: 'games.asp', params: { Search: 'Search' }, problems: out.problems, choices: out.choices };
+    const games = { target: 'games.asp', params: { Search: 'Search' }, problems: out.problems, choices: out.choices, matched: out.matched };
     compile(answer.game_filters, GAME_FIELDS, ctx, ctx.gameOptions ?? ctx.options, games);
     Object.assign(games.params, { GameView: 0, numgames: 500 });
     out.collect = { target: games.target, params: games.params, method: toUrl(games).length > MAX_URL ? 'POST' : 'GET' };
