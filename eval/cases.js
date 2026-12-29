@@ -1,5 +1,5 @@
-// Bill's twelve sample queries (2026-12-29) with names of people replaced by made-up ones,
-// the answer the model should give, and the parameters that answer must build.
+// Bill's twelve sample queries (2026-12-29) and a few more, with made-up names in place of
+// real people: the answer the model should give, and the parameters that answer must build.
 const g = (filters, display = {}) => ({ filters: list(filters), display: { view: 'list', sort: 'date, time', options: [], page_size: 0, ...display }, assumptions: [], unsupported: [] });
 const o = (filters, games = {}, display = {}) => ({ filters: list(filters), game_filters: list(games), display: { columns_mode: 'default', columns: [], sort: 'last name', page_size: 0, ...display }, assumptions: [], unsupported: [] });
 const list = (f) => Object.entries(f).map(([field, v]) => ({ field, values: [].concat(v) }));
@@ -45,4 +45,17 @@ export const CASES = [
     collect: between('9/1/2026', '9/30/2026') },
   { page: 'officials', query: 'Show Bill Moreau',
     answer: o({ name: 'Bill Moreau' }), params: { RID: '503', Active: 'Active,Inactive' } },
+
+  // Not from Bill: written after the prompt, to see how it does on requests it wasn't built around.
+  { page: 'games', query: 'which games this weekend still need an AR2',
+    answer: g({ date_from: '2027-01-02', date_to: '2027-01-03', open_duty: 'AR2' }),
+    params: { ...between('1/2/2027', '1/3/2027'), Unassigned: 1, DutyTitle: '3' } },
+  { page: 'games', query: 'Westside Metros U12 girls home games in September',
+    answer: g({ date_from: '2026-09-01', date_to: '2026-09-30', home: 'Westside Metros', age_group: 'U12', gender: 'Girls' }),
+    params: { ...between('9/1/2026', '9/30/2026'), Home: '301,302', Level: '57', Type: '2' } },
+  { page: 'officials', query: 'inactive officials in Salem',
+    answer: o({ status: 'inactive', zone: 'Salem' }), params: { Active: 'Inactive', Zone: '15' } },
+  // RefTown can't search on this, so the right answer is to say so.
+  { page: 'officials', query: 'Which officials in Eugene are available this Saturday?', unsupported: true,
+    answer: o({ zone: 'Eugene' }), params: { Active: 'Active', Zone: '5' } },
 ];

@@ -16,7 +16,7 @@ Every filter has a field and a list of values. Several values in one filter mean
 
 Rules
 - Put in "unsupported" any part of the request that no field can express, in a few plain words. Never drop it silently and never approximate it with a different filter.
-- Put in "assumptions" each choice you made that the person might want to correct, such as which year. Leave it empty when nothing was ambiguous.
+- Put in "assumptions" each choice you made that the person might want to correct, such as which year. Leave it empty when nothing was ambiguous. Refer to people by name, not "he" or "she".
 - Dates: use the calendar given with the request. A month or date without a year means the nearest one that fits the wording: past for "had", "worked", "played"; upcoming for "coming up", "needs"; otherwise the nearest in either direction. A weekend is Saturday and Sunday; the first weekend of a month starts on its first Saturday. "This weekend" is the coming one, or the current one on a Saturday or Sunday. "After July" starts on August 1.
 - "Portland area" and similar regional wording means zone, not a location. A town name for where officials are means zone when a zone carries that name; say so in assumptions.
 - A name on the competition list used as "X games" is a competition. Any other club name is a team.
