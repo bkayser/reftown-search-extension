@@ -1,0 +1,19 @@
+import { SCHEMAS } from './schema.js';
+import { systemPrompt, userPrompt } from './prompt.js';
+
+export const MODEL = 'claude-opus-5-6';
+
+// client is an Anthropic SDK client. Low effort: this is short extraction and someone is waiting.
+export async function interpret(client, { page, query, today, ctx, model = MODEL }) {
+  const res = await client.beta.messages.create({
+    model,
+    max_tokens: 8000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    system: [{ type: 'text', text: systemPrompt(page, { ...ctx, competitions: ctx.directory.payors.map((p) => p.name) }), cache_control: { type: 'ephemeral' } }],
+    messages: [{ role: 'user', content: userPrompt(query, today) }],
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMAS[page] } },
+  });
+  if (res.stop_reason !== 'end_turn') throw new Error(`The model did not return a usable answer (${res.stop_reason}).`);
+  return { answer: JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join('')), usage: res.usage };
+}

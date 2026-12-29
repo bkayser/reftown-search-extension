@@ -1,0 +1,48 @@
+// Bill's twelve sample queries (2026-12-29) with names of people replaced by made-up ones,
+// the answer the model should give, and the parameters that answer must build.
+const g = (filters, display = {}) => ({ filters: list(filters), display: { view: 'list', sort: 'date, time', options: [], page_size: 0, ...display }, assumptions: [], unsupported: [] });
+const o = (filters, games = {}, display = {}) => ({ filters: list(filters), game_filters: list(games), display: { columns_mode: 'default', columns: [], sort: 'last name', page_size: 0, ...display }, assumptions: [], unsupported: [] });
+const list = (f) => Object.entries(f).map(([field, v]) => ({ field, values: [].concat(v) }));
+const oct = { date_from: '2026-10-01', date_to: '2026-10-31' };
+const between = (Date, Date2) => ({ datequal: 'Between', Date, Date2 });
+
+export const TODAY = '2026-12-29';
+export const CASES = [
+  { page: 'games', query: 'Show games after 5 pm in the Portland area the first weekend in October',
+    answer: g({ date_from: '2026-10-03', date_to: '2026-10-04', time_from: '17:00', zone: 'Portland Metro' }),
+    params: { ...between('10/3/2026', '10/4/2026'), Time1: '5:00 PM', Zone: '11' } },
+  { page: 'games', query: 'Show OYSA games in October that had an open center in a flat list',
+    answer: g({ ...oct, competition: 'OYSA', open_duty: 'Center' }, { view: 'flat list' }),
+    params: { ...between('10/1/2026', '10/31/2026'), Payor: '15863,7097,15853', Unassigned: 1, DutyTitle: '1', GameView: 88 } },
+  { page: 'games', query: 'What games did Joe Kowalczik officiate fo NCSC?',
+    answer: g({ official: 'Joe Kowalczik', competition: 'NCSC' }),
+    params: { datequal: 'All Dates', Official: '501', Payor: '18159' } },
+  { page: 'games', query: 'Show all games in November assigned by Jeff Lindqvist.',
+    answer: g({ date_from: '2026-11-01', date_to: '2026-11-30', assigned_by: 'Jeff Lindqvist' }),
+    params: { ...between('11/1/2026', '11/30/2026'), AssignedBy: '901' } },
+  { page: 'games', query: 'Show all solo games played in September that did not have a referee',
+    answer: g({ date_from: '2026-09-01', date_to: '2026-09-30', crew: 'Single', open_duty: 'Center' }),
+    params: { ...between('9/1/2026', '9/30/2026'), CrewType: '1', Unassigned: 1, DutyTitle: '1' } },
+  { page: 'games', query: 'Show CUSC games in October sorted by location then date',
+    answer: g({ ...oct, competition: 'CUSC' }, { sort: 'location, date' }),
+    params: { ...between('10/1/2026', '10/31/2026'), Payor: '18125', AltSort: 'Location' } },
+
+  { page: 'officials', query: 'Show officials between the ages of 18 and 24 who live within 2 miles of 97222.',
+    answer: o({ age_min: '18', age_max: '24', near: ['2', '97222'] }),
+    params: { Active: 'Active', minage: 18, maxage: 24, DrvDistance: 2, DrvFrom: '97222' } },
+  { page: 'officials', query: 'Show all officials who have games coming up this weekend in OYSA',
+    answer: o({}, { date_from: '2027-01-02', date_to: '2027-01-03', competition: 'OYSA' }),
+    params: { Active: 'Active,Inactive' }, collect: { ...between('1/2/2027', '1/3/2027'), Payor: '15863,7097,15853' } },
+  { page: 'officials', query: 'Show all officials in Eugene who were added after July 2026',
+    answer: o({ zone: 'Eugene', added_from: '2026-08-01' }, {}, {}), also: [{ columns_mode: 'add', columns: ['account created'] }],
+    params: { Active: 'Active', Zone: '5', CDate: '8/1/2026' } },
+  { page: 'officials', query: 'Show the last login for all referees who had game assignments the first week of December',
+    answer: o({}, { date_from: '2026-12-01', date_to: '2026-12-07' }, { columns_mode: 'add', columns: ['last login'] }),
+    params: { ShowStatus3: 3, ShowEmail: 1 }, collect: between('12/1/2026', '12/7/2026') },
+  { page: 'officials', query: 'Show only the age, phone number, email addresses and license status of referees under the age of 18 who worked games in September.',
+    answer: o({ age_max: '17' }, { date_from: '2026-09-01', date_to: '2026-09-30' }, { columns_mode: 'only', columns: ['age', 'phone', 'email', 'licenses'] }),
+    params: { maxage: 17, ShowDoB: 1, Showphone: 1, ShowEmail: 1, USSF_Show: 5 }, absent: ['ShowPhoto', 'ShowAddr', 'ShowZones', 'ShowLevels'],
+    collect: between('9/1/2026', '9/30/2026') },
+  { page: 'officials', query: 'Show Bill Moreau',
+    answer: o({ name: 'Bill Moreau' }), params: { RID: '503', Active: 'Active,Inactive' } },
+];

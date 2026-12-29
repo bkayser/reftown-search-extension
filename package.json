@@ -1,0 +1,12 @@
+{
+  "name": "reftown-search-extension",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Plain-language search for RefTown's Games and Officials pages",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "eval": "node eval/run.js"
+  },
+  "devDependencies": { "@anthropic-ai/sdk": "^1.25.0" }
+}
