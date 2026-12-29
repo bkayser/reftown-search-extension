@@ -32,7 +32,7 @@ export const CASES = [
     params: { Active: 'Active', minage: 18, maxage: 24, DrvDistance: 2, DrvFrom: '97222' } },
   { page: 'officials', query: 'Show all officials who have games coming up this weekend in OYSA',
     answer: o({}, { date_from: '2027-01-02', date_to: '2027-01-03', competition: 'OYSA' }),
-    params: { Active: 'Active,Inactive' }, collect: { ...between('1/2/2027', '1/3/2027'), Payor: '15863,7097,15853' } },
+    params: { Active: 'Active' }, collect: { ...between('1/2/2027', '1/3/2027'), Payor: '15863,7097,15853' } },
   { page: 'officials', query: 'Show all officials in Eugene who were added after July 2026',
     answer: o({ zone: 'Eugene', added_from: '2026-08-01' }, {}, {}), also: [{ columns_mode: 'add', columns: ['account created'] }],
     params: { Active: 'Active', Zone: '5', CDate: '8/1/2026' } },
@@ -44,7 +44,7 @@ export const CASES = [
     params: { maxage: 17, ShowDoB: 1, Showphone: 1, ShowEmail: 1, USSF_Show: 5 }, absent: ['ShowPhoto', 'ShowAddr', 'ShowZones', 'ShowLevels'],
     collect: between('9/1/2026', '9/30/2026') },
   { page: 'officials', query: 'Show Bill Moreau',
-    answer: o({ name: 'Bill Moreau' }), params: { RID: '503', Active: 'Active,Inactive' } },
+    answer: o({ name: 'Bill Moreau' }), params: { RID: '503', Active: 'Active' } },
 
   // Not from Bill: written after the prompt, to see how it does on requests it wasn't built around.
   { page: 'games', query: 'which games this weekend still need an AR2',

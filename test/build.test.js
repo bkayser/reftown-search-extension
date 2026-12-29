@@ -50,6 +50,14 @@ test('spelling: close is accepted, different people are kept apart', () => {
   assert.deepEqual(matchPerson('Kowalczyk', directory.officials).length, 2);
 });
 
+test('only active officials, unless the request says otherwise', () => {
+  const officials = (filters, game_filters = []) => build('officials', { ...CASES[11].answer, filters, game_filters }, officialsCtx).params.Active;
+  const worked = [{ field: 'date_from', values: ['2026-09-01'] }];
+  assert.equal(officials([], worked), 'Active');
+  assert.equal(officials([{ field: 'name', values: ['Bill Moreau'] }]), 'Active');
+  assert.equal(officials([{ field: 'status', values: ['any'] }], worked), 'Active,Inactive');
+});
+
 test('two-step: long lists go by POST and no officials never means all officials', () => {
   const plan = build('officials', CASES[10].answer, officialsCtx);
   assert.equal(withOfficials(plan, [1, 2]).method, 'GET');

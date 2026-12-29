@@ -45,7 +45,7 @@ export const GAME_FIELDS = {
 export const OFFICIAL_FIELDS = {
   name:         { kind: 'custom', help: 'an official, name as typed' },
   status:       { kind: 'flag', words: { active: { Active: 'Active' }, inactive: { Active: 'Inactive' }, any: { Active: 'Active,Inactive' } },
-                  help: 'leave this filter out unless the request itself says active, inactive or former; "all officials" says nothing about status' },
+                  help: 'only active officials are searched without this filter. Use it only when the request itself mentions inactive or former officials; "all officials" still means active' },
   age_min:      { kind: 'int', param: 'minage' },
   age_max:      { kind: 'int', param: 'maxage', help: 'inclusive: "under 18" is 17' },
   gender:       { kind: 'menu', param: 'Gender' },
