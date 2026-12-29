@@ -5,9 +5,10 @@ import { systemPrompt, userPrompt } from './prompt.js';
 export const MODEL = 'claude-haiku-5-5';
 
 // client is an Anthropic SDK client. Low effort: this is short extraction and someone is waiting.
-export async function interpret(client, { page, query, today, ctx, model = MODEL }) {
+export async function interpret(client, { page, query, today, ctx, model = MODEL, thinking }) {
   const res = await client.beta.messages.create({
     model,
+    ...(thinking && { thinking }),   // only the eval sets this
     max_tokens: 8000,
     // If a request is declined, let another model answer. Haiku has no such fallback.
     ...(!model.startsWith('claude-haiku') && { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }),

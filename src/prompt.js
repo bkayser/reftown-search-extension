@@ -44,7 +44,7 @@ License choices for has_license and no_license: ${Object.keys(LICENSES).join(' |
 When the request picks officials by games they worked or are assigned to, describe those games in game_filters; otherwise leave it empty. Fields for game_filters:
 ${describe(GAME_FIELDS, gameOptions)}
 
-Columns: use columns_mode "default" when none are mentioned, "add" to show something besides the usual columns, "only" when the person limits what is shown. "License status" is the licenses column, "phone numbers" the phone column and "email addresses" the email column.
+Columns: use columns_mode "default" when none are mentioned, "add" when a column is asked for, as in "show the last login for ..." or "with license status": the usual columns stay. Use "only" just when the request has a word like "only" or "just" about what to show. "License status" is the licenses column, "phone numbers" the phone column and "email addresses" the email column.
 Default sort: last name.`;
 }
 
