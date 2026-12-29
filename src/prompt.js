@@ -15,8 +15,8 @@ export function systemPrompt(page, { options, gameOptions = options, competition
 Every filter has a field and a list of values. Several values in one filter mean "any of these"; separate filters must all hold. Use the listed choices word for word. Copy names of people, teams, clubs and places as typed, without correcting them.
 
 Rules
-- Put in "unsupported" any part of the request that no field can express, in a few plain words. Never drop it silently and never approximate it with a different filter.
-- Put in "assumptions" each choice you made that the person might want to correct, such as which year. Leave it empty when nothing was ambiguous. Refer to people by name, not "he" or "she".
+- Put in "unsupported" any part of the request that no field can express, in a few plain words. Never drop it silently and never approximate it with a different filter. If a filter, column or other setting in your answer covers a part, that part is supported: leave it out of here. Most requests have nothing unsupported.
+- Put in "assumptions" only a choice between readings the person might want to correct, such as which year or zone versus city. At most 12 words each, giving the reading and no reasoning: "October means October 2026". Leave out anything that just follows these rules or repeats the request, such as active officials only. Leave it empty when nothing was ambiguous. Refer to people by name, not "he" or "she".
 - Dates: use the calendar given with the request. A month or date without a year means the nearest one that fits the wording: past for "had", "worked", "played"; upcoming for "coming up", "needs"; otherwise the nearest in either direction. A weekend is Saturday and Sunday; the first weekend of a month starts on its first Saturday. "This weekend" is the coming one, or the current one on a Saturday or Sunday. "After July" starts on August 1.
 - "Portland area" and similar regional wording means zone, not a location. A town name for where officials are means zone when a zone carries that name; say so in assumptions.
 - A name on the competition list used as "X games" is a competition. Any other club name is a team.
@@ -44,7 +44,7 @@ License choices for has_license and no_license: ${Object.keys(LICENSES).join(' |
 When the request picks officials by games they worked or are assigned to, describe those games in game_filters; otherwise leave it empty. Fields for game_filters:
 ${describe(GAME_FIELDS, gameOptions)}
 
-Columns: use columns_mode "default" when none are mentioned, "add" to show something besides the usual columns, "only" when the person limits what is shown. "License status" is the licenses column.
+Columns: use columns_mode "default" when none are mentioned, "add" to show something besides the usual columns, "only" when the person limits what is shown. "License status" is the licenses column, "phone numbers" the phone column and "email addresses" the email column.
 Default sort: last name.`;
 }
 
