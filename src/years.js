@@ -3,7 +3,9 @@
 // December 29, came back as last year), so the code checks.
 
 // Wording that can reach further back, or names a year itself.
-const FAR_BACK = /\b(19|20)\d\d\b|\/\d\d\b|'\d\d\b|\b(last|previous|prior|past|ago|since|years?|seasons?|history|earlier|all time|ever)\b/i;
+const FAR_BACK = /\b(19|20)\d\d\b|\d\/\d{1,2}\/\d\d\b|'\d\d\b|\b(last|previous|prior|past|ago|since|years?|seasons?|history|earlier|all time|ever)\b/i;
+// The same words where they say nothing about how far back to look.
+const HARMLESS = /\blast[\s-]+(log(ged|s)?[\s-]*(in|on)s?|sign(ed)?[\s-]*(in|on)s?|names?|(up)?dated?|changed?|modified|edited|active)\b|\bservice years?\b|\byears?[\s-]+(old|of age|of service)\b|\b(past|prior to|earlier than) \d{1,2}(:\d\d)?\s*([ap]\.?m\b|o'clock)/gi;
 const DATE_FIELDS = /_(from|to)$/;
 const ISO = /^\d{4}-\d\d-\d\d$/;
 
@@ -15,7 +17,7 @@ const addYears = (day, n) => {
 
 // Returns the answer with any such dates moved forward by whole years, notes included.
 export function fixYears(answer, query, today) {
-  if (FAR_BACK.test(query)) return answer;
+  if (FAR_BACK.test(query.replace(HARMLESS, ' '))) return answer;
   const oldest = addYears(today, -1);
   let shifted = 0, years = [];
   const fix = (filters) => {

@@ -84,7 +84,7 @@ test('the calendar handed to the model', () => {
 test('a date without a year is never read as more than a year back', () => {
   const answer = (from, to, assumptions = []) => ({ filters: [], game_filters: [{ field: 'date_from', values: [from] }, { field: 'date_to', values: [to] }], assumptions });
   const range = (a, q, today = TODAY) => fixYears(a, q, today).game_filters.map((f) => f.values[0]);
-  const q = 'referees who had game assignments the first week of December';
+  const q = CASES.find((c) => c.query.includes('last login')).query;
   // The miss seen on the live site, 2026-12-29.
   const fixed = fixYears(answer('2025-12-01', '2025-12-07', ['First week of December means December 1 to 7, 2025']), q, TODAY);
   assert.deepEqual(fixed.game_filters.map((f) => f.values[0]), ['2026-12-01', '2026-12-07']);
@@ -93,7 +93,17 @@ test('a date without a year is never read as more than a year back', () => {
   assert.deepEqual(range(answer('2026-12-01', '2026-12-07'), q), ['2026-12-01', '2026-12-07']);
   for (const typed of ['first week of December 2025', 'the first week of last December', 'games on 12/1/25']) assert.deepEqual(range(answer('2025-12-01', '2025-12-07'), typed), ['2025-12-01', '2025-12-07'], typed);
   assert.deepEqual(range(answer('2025-12-01', '2026-02-28'), 'games in winter'), ['2025-12-01', '2026-02-28']);
+  // Words like "last" that aren't about dates don't switch the check off.
+  for (const typed of ['December games by last name', 'who last logged in, with December games', 'officials 16 years old with December games', 'December games past 5 pm', 'games on 12/1', 'December games last updated by Dana']) assert.deepEqual(range(answer('2025-12-01', '2025-12-07'), typed), ['2026-12-01', '2026-12-07'], typed);
+  for (const typed of ['last login for officials who worked last December', 'games in the past 2 years', 'December games two years ago']) assert.deepEqual(range(answer('2025-12-01', '2025-12-07'), typed), ['2025-12-01', '2025-12-07'], typed);
   // In January, December is last year's and stays.
   assert.deepEqual(range(answer('2025-12-01', '2025-12-31'), 'games in December', '2026-01-10'), ['2025-12-01', '2025-12-31']);
   assert.deepEqual(range(answer('2024-02-01', '2024-02-29'), 'games in February'), ['2026-02-01', '2026-02-28']);
+});
+
+test('the year check is on for every sample query that leaves the year out', () => {
+  for (const { query } of CASES.filter((c) => !/20\d\d/.test(c.query))) {
+    const old = { filters: [{ field: 'date_from', values: ['2025-12-01'] }], assumptions: [] };
+    assert.equal(fixYears(old, query, TODAY).filters[0].values[0], '2026-12-01', query);
+  }
 });
