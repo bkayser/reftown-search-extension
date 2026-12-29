@@ -10,14 +10,14 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { interpret, MODEL } from '../src/interpret.js';
 import { build } from '../src/build.js';
-import { CASES, TODAY } from './cases.js';
+import { CASES, TODAY, list } from './cases.js';
 import { gamesCtx, officialsCtx } from '../test/fixture.js';
 
 // Dollars per million tokens (2026-12): input, output, cache read, cache write.
 const PRICES = {
   'claude-haiku-5-5': [0.1, 0.5, 0.01, 0.125], 'claude-sonnet-5-6': [2, 10, 0.1, 2.5], 'claude-opus-5-6': [4, 20, 0.2, 5],
 };
-const AT_ONCE = 4;
+const AT_ONCE = 4;   // makes each request slower than one asked on its own, so times only compare models
 
 const client = new Anthropic();
 const args = process.argv.slice(2);
@@ -39,8 +39,8 @@ async function attempt(c, spec) {
     const { answer, usage } = await interpret(client, { page: c.page, query: c.query, today: TODAY, ctx, model, ...(option === 'nothink' && { thinking: { type: 'disabled' } }) });
     const seconds = (performance.now() - started) / 1000;
     const got = build(c.page, answer, ctx);
-    // Every display the case accepts, compared on the whole parameter set.
-    const wanted = [c.answer, ...(c.also ?? []).map((d) => ({ ...c.answer, display: { ...c.answer.display, ...d } }))].map((a) => requestKey(build(c.page, a, ctx)));
+    // Every answer the case accepts, compared on the whole parameter set.
+    const wanted = [c.answer, ...(c.also ?? []).map((a) => ({ ...c.answer, ...(a.filters && { filters: list(a.filters) }), display: { ...c.answer.display, ...a.display } }))].map((a) => requestKey(build(c.page, a, ctx)));
     const ok = !got.problems.length && !got.choices.length && !!answer.unsupported.length === !!c.unsupported && wanted.includes(requestKey(got));
     return { ok, seconds, answer, usage, problems: got.problems };
   } catch (e) {

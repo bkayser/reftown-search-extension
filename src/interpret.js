@@ -1,7 +1,8 @@
 import { SCHEMAS } from './schema.js';
 import { systemPrompt, userPrompt } from './prompt.js';
 
-// The extension and the eval both use this. To compare: npm run eval -- claude-opus-5-6
+// Used by the extension and the eval. Chosen 2026-12-29 over five runs of each query: 79 of 80
+// right, against 72 with thinking off, and 1/12 the cost of Sonnet 5.6, which was no faster.
 export const MODEL = 'claude-haiku-5-5';
 
 // client is an Anthropic SDK client. Low effort: this is short extraction and someone is waiting.

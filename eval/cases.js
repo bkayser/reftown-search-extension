@@ -2,7 +2,7 @@
 // real people: the answer the model should give, and the parameters that answer must build.
 const g = (filters, display = {}) => ({ filters: list(filters), display: { view: 'list', sort: 'date, time', options: [], page_size: 0, ...display }, assumptions: [], unsupported: [] });
 const o = (filters, games = {}, display = {}) => ({ filters: list(filters), game_filters: list(games), display: { columns_mode: 'default', columns: [], sort: 'last name', page_size: 0, ...display }, assumptions: [], unsupported: [] });
-const list = (f) => Object.entries(f).map(([field, v]) => ({ field, values: [].concat(v) }));
+export const list = (f) => Object.entries(f).map(([field, v]) => ({ field, values: [].concat(v) }));
 const oct = { date_from: '2026-10-01', date_to: '2026-10-31' };
 const between = (Date, Date2) => ({ datequal: 'Between', Date, Date2 });
 
@@ -16,6 +16,8 @@ export const CASES = [
     params: { ...between('10/1/2026', '10/31/2026'), Payor: '15863,7097,15853', Unassigned: 1, DutyTitle: '1', GameView: 88 } },
   { page: 'games', query: 'What games did Joe Kowalczik officiate fo NCSC?',
     answer: g({ official: 'Joe Kowalczik', competition: 'NCSC' }),
+    // "Did" can also be read as games up to today.
+    also: [{ filters: { official: 'Joe Kowalczik', competition: 'NCSC', date_to: TODAY } }],
     params: { datequal: 'All Dates', Official: '501', Payor: '18159' } },
   { page: 'games', query: 'Show all games in November assigned by Jeff Lindqvist.',
     answer: g({ date_from: '2026-11-01', date_to: '2026-11-30', assigned_by: 'Jeff Lindqvist' }),
@@ -34,7 +36,7 @@ export const CASES = [
     answer: o({}, { date_from: '2027-01-02', date_to: '2027-01-03', competition: 'OYSA' }),
     params: { Active: 'Active' }, collect: { ...between('1/2/2027', '1/3/2027'), Payor: '15863,7097,15853' } },
   { page: 'officials', query: 'Show all officials in Eugene who were added after July 2026',
-    answer: o({ zone: 'Eugene', added_from: '2026-08-01' }, {}, {}), also: [{ columns_mode: 'add', columns: ['account created'] }],
+    answer: o({ zone: 'Eugene', added_from: '2026-08-01' }, {}, {}), also: [{ display: { columns_mode: 'add', columns: ['account created'] } }],
     params: { Active: 'Active', Zone: '5', CDate: '8/1/2026' } },
   { page: 'officials', query: 'Show the last login for all referees who had game assignments the first week of December',
     answer: o({}, { date_from: '2026-12-01', date_to: '2026-12-07' }, { columns_mode: 'add', columns: ['last login'] }),
