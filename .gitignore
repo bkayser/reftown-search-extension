@@ -4,3 +4,7 @@ dist-test/
 .env
 .env.*
 .DS_Store
+# Editor backups, which can hold a copy of .env
+\#*\#
+.#*
+*~

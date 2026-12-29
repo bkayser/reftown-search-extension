@@ -4,6 +4,7 @@ import { build, withOfficials, MAX_URL, toUrl } from '../src/build.js';
 import { matchPerson } from '../src/names.js';
 import { collectOfficials } from '../src/collect.js';
 import { userPrompt } from '../src/prompt.js';
+import { fixYears } from '../src/years.js';
 import { CASES, TODAY } from '../eval/cases.js';
 import { gamesCtx, officialsCtx, directory } from './fixture.js';
 
@@ -78,4 +79,21 @@ test('the calendar handed to the model', () => {
   assert.match(u, /Tuesday, 2026-12-29\. This weekend: 2027-01-02 to 2027-01-03/);
   assert.match(u, /2026-10-03/);
   assert.match(userPrompt('x', '2027-01-03'), /This weekend: 2027-01-02 to 2027-01-03/);
+});
+
+test('a date without a year is never read as more than a year back', () => {
+  const answer = (from, to, assumptions = []) => ({ filters: [], game_filters: [{ field: 'date_from', values: [from] }, { field: 'date_to', values: [to] }], assumptions });
+  const range = (a, q, today = TODAY) => fixYears(a, q, today).game_filters.map((f) => f.values[0]);
+  const q = 'referees who had game assignments the first week of December';
+  // The miss seen on the live site, 2026-12-29.
+  const fixed = fixYears(answer('2025-12-01', '2025-12-07', ['First week of December means December 1 to 7, 2025']), q, TODAY);
+  assert.deepEqual(fixed.game_filters.map((f) => f.values[0]), ['2026-12-01', '2026-12-07']);
+  assert.deepEqual(fixed.assumptions, ['First week of December means December 1 to 7, 2026']);
+  // Left alone: right already, a year or older period asked for, or a range reaching into the year.
+  assert.deepEqual(range(answer('2026-12-01', '2026-12-07'), q), ['2026-12-01', '2026-12-07']);
+  for (const typed of ['first week of December 2025', 'the first week of last December', 'games on 12/1/25']) assert.deepEqual(range(answer('2025-12-01', '2025-12-07'), typed), ['2025-12-01', '2025-12-07'], typed);
+  assert.deepEqual(range(answer('2025-12-01', '2026-02-28'), 'games in winter'), ['2025-12-01', '2026-02-28']);
+  // In January, December is last year's and stays.
+  assert.deepEqual(range(answer('2025-12-01', '2025-12-31'), 'games in December', '2026-01-10'), ['2025-12-01', '2025-12-31']);
+  assert.deepEqual(range(answer('2024-02-01', '2024-02-29'), 'games in February'), ['2026-02-01', '2026-02-28']);
 });

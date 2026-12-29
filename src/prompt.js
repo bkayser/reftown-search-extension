@@ -51,20 +51,22 @@ Default sort: last name.`;
 const DAY = 86400000;
 const iso = (d) => d.toISOString().slice(0, 10);
 
-// The part that changes: today's date plus the first Saturday of nearby months, so the
-// model reads weekends off a table instead of working them out.
+// The part that changes: today's date plus a table of nearby months, so the model reads years
+// and weekends off it instead of working them out. No past month is listed twice.
 export function userPrompt(query, today) {
   const t = new Date(`${today}T00:00:00Z`);
   const day = (d) => d.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
   const toSat = (6 - t.getUTCDay() + 7) % 7;
   const sat = t.getUTCDay() === 0 ? new Date(t - DAY) : new Date(+t + toSat * DAY);
   const months = [];
-  for (let m = -12; m <= 6; m++) {
+  for (let m = -11; m <= 6; m++) {
     const first = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + m, 1));
-    months.push(iso(new Date(+first + ((6 - first.getUTCDay() + 7) % 7) * DAY)));
+    const name = first.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    months.push(`${name}${m === 0 ? ' (this month)' : ''}: ${iso(new Date(+first + ((6 - first.getUTCDay() + 7) % 7) * DAY))}`);
+    if (m === 0) months.push('| upcoming');
   }
   return `Today is ${day(t)}, ${today}. This weekend: ${iso(sat)} to ${iso(new Date(+sat + DAY))}.
-First Saturday of each month: ${months.join(', ')}.
+Months and their first Saturdays. Past and current: ${months.join('; ').replace('; | upcoming; ', '. Upcoming: ')}.
 
 Request: ${query}`;
 }

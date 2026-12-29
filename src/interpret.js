@@ -1,5 +1,6 @@
 import { SCHEMAS } from './schema.js';
 import { systemPrompt, userPrompt } from './prompt.js';
+import { fixYears } from './years.js';
 
 // Used by the extension and the eval. Chosen 2026-12-29 over five runs of each query: 79 of 80
 // right, against 72 with thinking off, and 1/12 the cost of Sonnet 5.6, which was no faster.
@@ -18,5 +19,6 @@ export async function interpret(client, { page, query, today, ctx, model = MODEL
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMAS[page] } },
   });
   if (res.stop_reason !== 'end_turn') throw new Error(`The model did not return a usable answer (${res.stop_reason}).`);
-  return { answer: JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join('')), usage: res.usage };
+  const answer = JSON.parse(res.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+  return { answer: fixYears(answer, query, today), usage: res.usage };
 }
