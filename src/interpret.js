@@ -1,15 +1,16 @@
 import { SCHEMAS } from './schema.js';
 import { systemPrompt, userPrompt } from './prompt.js';
 
-export const MODEL = 'claude-opus-5-6';
+// The extension and the eval both use this. To compare: npm run eval -- claude-opus-5-6
+export const MODEL = 'claude-haiku-5-5';
 
 // client is an Anthropic SDK client. Low effort: this is short extraction and someone is waiting.
 export async function interpret(client, { page, query, today, ctx, model = MODEL }) {
   const res = await client.beta.messages.create({
     model,
     max_tokens: 8000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
+    // If a request is declined, let another model answer. Haiku has no such fallback.
+    ...(!model.startsWith('claude-haiku') && { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }),
     system: [{ type: 'text', text: systemPrompt(page, { ...ctx, competitions: ctx.directory.payors.map((p) => p.name) }), cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: userPrompt(query, today) }],
     output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMAS[page] } },
