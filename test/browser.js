@@ -24,7 +24,8 @@ var ON = [];\nON = ${JSON.stringify(directory.officials.map((e) => e.name))};\nv
 </script>`;
 const page = (body) => `<html><head><title>RefTown - TEST</title></head><body style="background:#ccc"><div class="rtcontent"><div>${body}</div></div></body></html>`;
 
-let answer, modelRequests = [], reftown = [];
+let answer,   // one answer, or a list to give in turn
+   modelRequests = [], reftown = [];
 const model = http.createServer((req, res) => {
   let body = '';
   req.on('data', (d) => { body += d; }).on('end', () => {
@@ -34,7 +35,7 @@ const model = http.createServer((req, res) => {
     res.setHeader('content-type', 'application/json');
     if (req.headers.authorization === 'Bearer bad') { res.statusCode = 401; return res.end('{"type":"error","error":{"type":"authentication_error","message":"invalid"}}'); }
     res.end(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'x', stop_reason: 'end_turn',
-      content: [{ type: 'text', text: JSON.stringify(answer) }], usage: { input_tokens: 1, output_tokens: 1 } }));
+      content: [{ type: 'text', text: JSON.stringify(Array.isArray(answer) ? answer.shift() : answer) }], usage: { input_tokens: 1, output_tokens: 1 } }));
   });
 }).listen(0, '127.0.0.1');
 await new Promise((r) => model.once('listening', r));
@@ -122,7 +123,7 @@ try {
   await step('a name that fits two people asks which, without a second model call', async () => {
     await ask('officials', 'Show Kowalczyk', { ...find('Moreau').answer, filters: [{ field: 'name', values: ['Kowalczyk'] }] }, { navigates: false });
     await Promise.all([tab.waitForNavigation(), box.getByRole('button', { name: 'Kowalczyk, Karen' }).click()]);
-    assert.equal(last().params.RID, '502'); assert.equal(last().params.Active, 'Active'); assert.equal(modelRequests.length, 1);
+    assert.equal(last().params.RID, '502'); assert.equal(last().params.Active, 'Active,Inactive'); assert.equal(modelRequests.length, 1);
   });
   await step('a part RefTown cannot search is reported before anything runs', async () => {
     await ask('officials', 'x', { ...find('available').answer, unsupported: ['available this Saturday'] }, { navigates: false });
@@ -180,13 +181,39 @@ try {
     await box.getByRole('button', { name: 'x', exact: true }).click();
     await box.getByRole('button', { name: 'Search without it' }).waitFor();   // asked again, not skipped silently
   });
+  await step('a request for the other page runs there and is listed there', async () => {
+    const c = find('How old');
+    await ask('games', c.query, [{ ...find('CUSC').answer, page: 'officials', filters: [] }, c.answer]);
+    assert.equal(modelRequests.length, 2);
+    assert.ok(modelRequests[0].body.includes('Which page')); assert.ok(!modelRequests[1].body.includes('Which page'));
+    assert.equal(last().path, '/roster.asp'); assert.equal(last().params.RID, '502'); assert.equal(last().params.ShowDoB, '1');
+    await box.getByText('You wanted the Officials page').waitFor();
+    assert.equal(await box.locator('input').inputValue(), c.query);
+    await openRecent();
+    assert.equal(await box.locator('.menu button').first().textContent(), c.query);
+
+    const d = find('Show games with');
+    await ask('officials', d.query, [{ ...c.answer, page: 'games', filters: [] }, d.answer]);
+    assert.equal(last().path, '/games.asp'); assert.equal(last().params.Official, '503');
+    await box.getByText('You wanted the Games page').waitFor();
+  });
+  await step('from Games: which person, and officials picked by their games', async () => {
+    const other = { ...find('CUSC').answer, page: 'officials', filters: [] };
+    await ask('games', 'Show Kowalczyk', [other, { ...find('Moreau').answer, filters: [{ field: 'name', values: ['Kowalczyk'] }] }], { navigates: false });
+    await Promise.all([tab.waitForNavigation(), box.getByRole('button', { name: 'Kowalczyk, Karen' }).click()]);
+    assert.equal(last().path, '/roster.asp'); assert.equal(last().params.RID, '502');
+    workers = 1200;
+    await ask('games', 'x', [other, find('Show only the age').answer]);
+    assert.equal(last().path, '/roster.asp'); assert.equal(last().method, 'POST'); assert.equal(last().params.RID.split(',').length, 1200);
+    workers = 0;
+  });
   await step('recent searches: keyboard, closing and clearing', async () => {
     await tab.goto('https://reftown.com/games.asp');
     await openRecent();
     await tab.keyboard.press('ArrowUp');
     assert.equal(await focused(), 'Clear history');
     await tab.keyboard.press('ArrowDown');
-    assert.equal(await focused(), find('CUSC').query);
+    assert.equal(await focused(), find('Show games with').query);
     await tab.keyboard.press('Escape');
     assert.ok(await box.locator('.menu').isHidden());
     await openRecent();

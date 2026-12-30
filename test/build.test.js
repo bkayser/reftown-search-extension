@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { build, withOfficials, MAX_URL, toUrl } from '../src/build.js';
 import { matchPerson } from '../src/names.js';
 import { collectOfficials } from '../src/collect.js';
-import { userPrompt } from '../src/prompt.js';
-import { SCHEMAS } from '../src/schema.js';
+import { userPrompt, systemPrompt } from '../src/prompt.js';
+import { SCHEMAS, routed } from '../src/schema.js';
 import { fixYears } from '../src/years.js';
+import { route } from '../src/route.js';
 import { remember, canReuse, HISTORY_SIZE } from '../src/history.js';
 import { CASES, TODAY } from '../eval/cases.js';
 import { gamesCtx, officialsCtx, directory } from './fixture.js';
@@ -60,11 +61,11 @@ test('spelling: close is accepted, different people are kept apart', () => {
   assert.deepEqual(matchPerson('Kowalczyk', directory.officials).length, 2);
 });
 
-test('only active officials, unless the request says otherwise', () => {
+test('only active officials, unless the request says otherwise or names one', () => {
   const officials = (filters, game_filters = []) => build('officials', { ...CASES[11].answer, filters, game_filters }, officialsCtx).params.Active;
   const worked = [{ field: 'date_from', values: ['2026-09-01'] }];
   assert.equal(officials([], worked), 'Active');
-  assert.equal(officials([{ field: 'name', values: ['Bill Moreau'] }]), 'Active');
+  assert.equal(officials([{ field: 'name', values: ['Bill Moreau'] }]), 'Active,Inactive');
   assert.equal(officials([{ field: 'status', values: ['any'] }], worked), 'Active,Inactive');
 });
 
@@ -137,4 +138,28 @@ test('a remembered person who is gone never drops the name filter', () => {
   const answer = { ...CASES.find((c) => c.query.includes('Moreau')).answer, filters: [{ field: 'name', values: ['Kowalczyk'] }] };
   const plan = build('officials', answer, { ...officialsCtx, picks: { 'name:Kowalczyk': '99999999' } });
   assert.equal(plan.choices.length, 1);
+});
+
+test('a named official is found even if inactive, unless a status is asked for', () => {
+  const named = CASES.find((c) => c.query === 'Show Bill Moreau').answer;
+  assert.equal(build('officials', named, officialsCtx).params.Active, 'Active,Inactive');
+  const asked = { ...named, filters: [...named.filters, { field: 'status', values: ['active'] }] };
+  assert.equal(build('officials', asked, officialsCtx).params.Active, 'Active');
+});
+
+test('a request for the other page is read again there, once', async () => {
+  const calls = [];
+  const ask = (reply) => async (page, settled) => { calls.push([page, settled]); return { page: reply, by: page }; };
+  assert.deepEqual(await route(ask('games'), 'games'), { page: 'games', answer: { page: 'games', by: 'games' } });
+  assert.equal((await route(ask('officials'), 'games')).answer.by, 'officials');
+  assert.deepEqual(calls, [['games', false], ['games', false], ['officials', true]]);
+});
+
+test('the model is asked for the page only while it is undecided', () => {
+  for (const page of ['games', 'officials']) {
+    const ctx = { ...(page === 'games' ? gamesCtx : officialsCtx), competitions: [] };
+    assert.ok(systemPrompt(page, ctx).startsWith(systemPrompt(page, ctx, true)));
+    assert.ok(!systemPrompt(page, ctx, true).includes('"page"'));
+    assert.equal(routed(SCHEMAS[page]).required[0], 'page'); assert.ok(!SCHEMAS[page].required.includes('page'));
+  }
 });

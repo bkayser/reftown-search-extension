@@ -20,3 +20,6 @@ export const SCHEMAS = {
     assumptions: notes, unsupported: notes,
   }),
 };
+
+// The same with the page the request belongs on, asked for first.
+export const routed = (schema) => obj({ page: { type: 'string', enum: Object.keys(SCHEMAS) }, ...schema.properties });

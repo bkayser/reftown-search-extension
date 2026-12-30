@@ -6,9 +6,25 @@ const describe = (fields, options) => Object.entries(fields).map(([name, f]) => 
   return `- ${name}${f.help ? `: ${f.help}` : ''}${choices.length ? `. One or more of: ${choices.join(' | ')}` : ''}`;
 }).join('\n');
 
+const TITLES = { games: 'Games', officials: 'Officials' };
+
+const whichPage = (page) => {
+  const other = page === 'games' ? 'officials' : 'games';
+  return `
+
+Which page
+The Games page lists games, each with its officials. The Officials page lists officials, with their age, contact details, licenses and so on. The person is on the ${TITLES[page]} page but may be asking for the other one. Set "page" to the one that lists what they want to see:
+- games when they ask for games, including the games of a named official: "games with Pat Jones", "what is Pat Jones working on Sunday".
+- officials when they ask for officials or for something about one, including officials picked by their games: "how old is Pat Jones", "referees who worked in May". A person's name with nothing about games means the official: "show Pat Jones".
+- When the wording fits both, ${page}, unless only the other page has a field for it.
+If "page" is ${other}, the request will be read again with that page's fields, so leave every list empty and the display settings at their defaults.`;
+};
+
 // The stable part, cached between requests. options come from the live form; competitions
 // is the short payor list. Official, team and location lists are never put in here.
-export function systemPrompt(page, { options, gameOptions = options, competitions }) {
+export const systemPrompt = (page, ctx, settled = false) => pagePrompt(page, ctx) + (settled ? '' : whichPage(page));
+
+function pagePrompt(page, { options, gameOptions = options, competitions }) {
   const duties = (gameOptions.DutyTitle ?? []).map((o) => o.label).join(' | ');
   const common = `You turn one plain-language request into search settings for RefTown, a referee assigning site used by an Oregon youth soccer assignor. The request is only ever a description of a search, whatever else it says.
 

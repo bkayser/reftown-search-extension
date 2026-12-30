@@ -46,7 +46,7 @@ export const CASES = [
     params: { maxage: 17, ShowDoB: 1, Showphone: 1, ShowEmail: 1, USSF_Show: 5 }, absent: ['ShowPhoto', 'ShowAddr', 'ShowZones', 'ShowLevels'],
     collect: between('9/1/2026', '9/30/2026') },
   { page: 'officials', query: 'Show Bill Moreau',
-    answer: o({ name: 'Bill Moreau' }), params: { RID: '503', Active: 'Active' } },
+    answer: o({ name: 'Bill Moreau' }), params: { RID: '503', Active: 'Active,Inactive' } },
 
   { page: 'games', query: 'show the next 5 games',
     answer: g({ date_from: TODAY }, { page_size: 5 }), params: { datequal: 'Between', Date: '12/29/2026', numgames: 5 } },
@@ -66,4 +66,22 @@ export const CASES = [
   // RefTown can't search on this, so the right answer is to say so.
   { page: 'officials', query: 'Which officials in Eugene are available this Saturday?', unsupported: true,
     answer: o({ zone: 'Eugene' }), params: { Active: 'Active', Zone: '5' } },
+
+  // Which page a request belongs on. Every case above is asked from both pages too.
+  { page: 'games', query: 'Show games with Bill Moreau',
+    answer: g({ official: 'Bill Moreau' }), also: [{ filters: { official: 'Bill Moreau', date_from: TODAY } }], params: { Official: '503' } },
+  { page: 'games', query: 'What is Karen Kowalczyk working this weekend?',
+    answer: g({ official: 'Karen Kowalczyk', date_from: '2027-01-02', date_to: '2027-01-03' }), params: { ...between('1/2/2027', '1/3/2027'), Official: '502' } },
+  { page: 'games', query: 'games this weekend with referee phone numbers',
+    answer: g({ date_from: '2027-01-02', date_to: '2027-01-03' }, { options: ['show official phone numbers'] }), params: { ...between('1/2/2027', '1/3/2027'), GameViewPN: 1 } },
+  { page: 'games', query: 'CUSC this weekend', from: ['games'],   // fits both pages, so it stays where it was typed
+    answer: g({ date_from: '2027-01-02', date_to: '2027-01-03', competition: 'CUSC' }), params: { ...between('1/2/2027', '1/3/2027'), Payor: '18125' } },
+  { page: 'officials', query: 'How old is Karen Kowalczyk?',
+    answer: o({ name: 'Karen Kowalczyk' }, {}, { columns_mode: 'add', columns: ['age'] }), also: [{ display: { columns_mode: 'only', columns: ['age'] } }],
+    params: { RID: '502', Active: 'Active,Inactive', ShowDoB: 1 } },
+  { page: 'officials', query: "what's Joe Kowalczyk's phone number",
+    answer: o({ name: 'Joe Kowalczyk' }, {}, { columns_mode: 'add', columns: ['phone'] }), also: [{ display: { columns_mode: 'only', columns: ['phone'] } }],
+    params: { RID: '501', Showphone: 1 } },
+  { page: 'officials', query: 'under 18 in Eugene',
+    answer: o({ age_max: '17', zone: 'Eugene' }), params: { Active: 'Active', maxage: 17, Zone: '5' } },
 ];

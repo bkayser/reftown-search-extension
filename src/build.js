@@ -145,8 +145,11 @@ export function buildGames(answer, ctx) {
 
 export function buildOfficials(answer, ctx) {
   const out = { target: 'roster.asp', params: { Search: 'Search', Active: 'Active' }, problems: [], choices: [], matched: [] };
-  // Active officials only, on every search, unless the request says otherwise (Bill, 2026-12-29).
-  if (answer.filters.some((f) => f.field === 'status')) delete out.params.Active;
+  // Active officials only, unless the request says otherwise (Bill, 2026-12-29) or names the
+  // person, who may have gone inactive since the game they were seen on (Bill, 2026-12-30).
+  const has = (field) => answer.filters.some((f) => f.field === field);
+  if (has('status')) delete out.params.Active;
+  else if (has('name')) out.params.Active = 'Active,Inactive';
   compile(answer.filters, OFFICIAL_FIELDS, ctx, ctx.options, out);
   out.params.Active ??= 'Active';
 
