@@ -6,9 +6,10 @@ import { collectOfficials, latestGames } from '../src/collect.js';
 import { userPrompt, systemPrompt } from '../src/prompt.js';
 import { SCHEMAS, routed } from '../src/schema.js';
 import { fixYears } from '../src/years.js';
+import { endToday } from '../src/interpret.js';
 import { route } from '../src/route.js';
 import { remember, canReuse, HISTORY_SIZE } from '../src/history.js';
-import { CASES, TODAY } from '../eval/cases.js';
+import { CASES, TODAY, list } from '../eval/cases.js';
 import { gamesCtx, officialsCtx, directory } from './fixture.js';
 
 const ctx = (page) => (page === 'games' ? gamesCtx : officialsCtx);
@@ -180,4 +181,13 @@ test('latest games are always a list in date order', () => {
   const answer = CASES.find((c) => c.latest === 10).answer;
   const { params } = build('games', { ...answer, display: { ...answer.display, view: 'calendar', sort: 'location, date' } }, gamesCtx);
   assert.deepEqual([params.GameView, params.AltSort], [0, 'Date/Time']);
+});
+
+test('latest games never include ones still to come', () => {
+  const ask = (filters, latest = true) => endToday({ filters: list(filters), display: { latest } }, TODAY).filters.find((f) => f.field === 'date_to')?.values[0];
+  assert.equal(ask({ official: 'X' }), TODAY);
+  assert.equal(ask({ date_from: '2026-10-01' }), TODAY);
+  assert.equal(ask({ date_to: '2026-10-31' }), '2026-10-31');
+  assert.equal(ask({ date_from: '2027-01-02' }), undefined);
+  assert.equal(ask({ official: 'X' }, false), undefined);
 });
