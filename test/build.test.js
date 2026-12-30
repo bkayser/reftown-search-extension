@@ -4,6 +4,7 @@ import { build, withOfficials, MAX_URL, toUrl } from '../src/build.js';
 import { matchPerson } from '../src/names.js';
 import { collectOfficials } from '../src/collect.js';
 import { userPrompt } from '../src/prompt.js';
+import { SCHEMAS } from '../src/schema.js';
 import { fixYears } from '../src/years.js';
 import { remember, canReuse, HISTORY_SIZE } from '../src/history.js';
 import { CASES, TODAY } from '../eval/cases.js';
@@ -45,6 +46,13 @@ test('bad values stop the search instead of being dropped', () => {
 
 test('display choices compile', () => {
   subset(games([], { view: 'calendar', sort: 'home team', options: ['hide fees'], page_size: 250 }).params, { GameView: 1, AltSort: 'Home', GameViewNF: 1, numgames: 250 });
+});
+
+test('any number of results can be asked for', () => {
+  const size = (page_size) => games([], { view: 'list', sort: 'date, time', options: [], page_size }).params.numgames;
+  assert.deepEqual([1, 5, 37, 1000].map(size), [1, 5, 37, 1000]);
+  assert.deepEqual([size(0), size(-5)], [undefined, undefined]);
+  for (const s of Object.values(SCHEMAS)) assert.deepEqual(s.properties.display.properties.page_size, { type: 'integer' });
 });
 
 test('spelling: close is accepted, different people are kept apart', () => {

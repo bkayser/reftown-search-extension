@@ -139,7 +139,7 @@ export function buildGames(answer, ctx) {
   const d = answer.display;
   Object.assign(out.params, { GameView: GAME_VIEWS[d.view] ?? 0, AltSort: GAME_SORTS[d.sort] ?? 'Date/Time' });
   for (const o of d.options) Object.assign(out.params, GAME_OPTIONS[o]);
-  if (d.page_size) out.params.numgames = Math.max(25, d.page_size);
+  if (d.page_size > 0) out.params.numgames = d.page_size;
   return finish(out);
 }
 
@@ -154,7 +154,7 @@ export function buildOfficials(answer, ctx) {
   const columns = d.columns_mode === 'only' ? d.columns : [...DEFAULT_COLUMNS, ...(d.columns_mode === 'add' ? d.columns : [])];
   for (const c of columns) Object.assign(out.params, OFFICIAL_COLUMNS[c]);
   out.params.order = OFFICIAL_SORTS[d.sort] ?? 'LASTNAME';
-  out.params.PerPage = d.page_size || 100;
+  out.params.PerPage = d.page_size > 0 ? d.page_size : 100;
 
   if (answer.game_filters.length) {
     const games = { target: 'games.asp', params: { Search: 'Search' }, problems: out.problems, choices: out.choices, matched: out.matched };

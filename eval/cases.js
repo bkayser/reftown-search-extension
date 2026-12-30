@@ -48,6 +48,12 @@ export const CASES = [
   { page: 'officials', query: 'Show Bill Moreau',
     answer: o({ name: 'Bill Moreau' }), params: { RID: '503', Active: 'Active' } },
 
+  { page: 'games', query: 'show the next 5 games',
+    answer: g({ date_from: TODAY }, { page_size: 5 }), params: { datequal: 'Between', Date: '12/29/2026', numgames: 5 } },
+  { page: 'games', query: 'what is the next CUSC game that needs a referee',
+    answer: g({ date_from: TODAY, competition: 'CUSC', open_duty: 'Center' }, { page_size: 1 }),
+    params: { Date: '12/29/2026', Payor: '18125', Unassigned: 1, DutyTitle: '1', numgames: 1 } },
+
   // Not from Bill: written after the prompt, to see how it does on requests it wasn't built around.
   { page: 'games', query: 'which games this weekend still need an AR2',
     answer: g({ date_from: '2027-01-02', date_to: '2027-01-03', open_duty: 'AR2' }),
