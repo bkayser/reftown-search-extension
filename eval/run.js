@@ -1,6 +1,6 @@
 // Sends the sample queries to the model and compares what gets built with what should be.
-// Each is asked from both pages, as it would be in the extension. Needs ANTHROPIC_API_KEY,
-// from the environment or a .env file in the folder this is run from.
+// Each is asked from both pages, as it would be in the extension. Signs in with
+// ANTHROPIC_API_KEY, from the environment or a .env file here, or else with `ant auth login`.
 //
 //   npm run eval                                  each query once from each page, on the extension's model
 //   npm run eval -- games                         only queries that belong on that page (games or officials)
@@ -22,8 +22,6 @@ const PRICES = {
 const AT_ONCE = 4;   // makes each request slower than one asked on its own, so times only compare models
 
 try { process.loadEnvFile(); } catch { /* no .env */ }
-if (!process.env.ANTHROPIC_API_KEY) { console.error('Set ANTHROPIC_API_KEY, or put it in a .env file here.'); process.exit(2); }
-
 const client = new Anthropic();
 const args = process.argv.slice(2);
 const runs = Number(args.find((a) => a.startsWith('--runs='))?.slice(7) ?? 1);

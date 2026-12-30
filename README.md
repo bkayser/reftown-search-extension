@@ -41,8 +41,9 @@ changes nothing on RefTown.
 
     npm test               # no network
     npm run test:browser   # the built extension in Chromium, stand-in RefTown; needs Playwright
-    npm run eval           # sends eval/cases.js to Claude; needs ANTHROPIC_API_KEY,
-                           # set in the shell or in a .env file here (git ignores it)
+    npm run eval           # sends eval/cases.js to Claude; signs in with `ant auth login`,
+                           # or ANTHROPIC_API_KEY from the shell or a .env file here (git ignores it).
+                           # ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
     npm run eval -- --runs=5 claude-haiku-5-5 claude-sonnet-5-6   # compare models
 
 Use made-up people in tests and cases. Real officials are often minors.
