@@ -6,7 +6,8 @@ export async function bundle({ outdir = 'dist', apiBase = 'https://api.anthropic
   await rm(outdir, { recursive: true, force: true });
   await build({
     entryPoints: ['background', 'content', 'options'].map((n) => `extension/${n}.js`),
-    outdir, bundle: true, format: 'iife', target: 'chrome120', define: { __API_BASE__: JSON.stringify(apiBase) },
+    outdir, bundle: true, format: 'iife', target: 'chrome120',
+    define: { __API_BASE__: JSON.stringify(apiBase), __BUILD__: JSON.stringify(new Date().toISOString()) },
   });
   for (const f of ['manifest.json', 'options.html']) await cp(`extension/${f}`, `${outdir}/${f}`);
 }
