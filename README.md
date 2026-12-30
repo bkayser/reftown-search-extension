@@ -25,7 +25,9 @@ extension's card, and reload the RefTown page.
    the search, display settings included. Anything it can't match stops the search with a message.
 4. A request can be typed on either page. The model first says which page it belongs on, and
    `src/route.js` has it read again with the other page's fields when needed; the results open there.
-5. For officials picked by their games, `src/collect.js` runs the games search first and gathers
+5. RefTown lists games earliest first, so for "the last 10 games" `latestGames()` in
+   `src/collect.js` counts the matches and opens the end of the list.
+6. For officials picked by their games, `src/collect.js` runs the games search first and gathers
    the officials' ids; `withOfficials()` then restricts the roster to them.
 
 **Recent searches** under the box lists the last ten that ran, separately for Games and Officials

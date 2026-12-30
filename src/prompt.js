@@ -48,8 +48,8 @@ ${describe(GAME_FIELDS, options)}
 
 open_duty choices: any | ${duties}. "No referee", "needs a referee" or "without a center" on a game means Center; "any" is only for wording that covers every duty, such as "any open slot".
 With no date in the request, leave the dates out only if the wording covers all time (such as "what games did someone work"); otherwise set date_from to today.
-A number of games, as in "the next 5 games", is supported: put it in page_size. Results run earliest first, so "next" also needs date_from today. The last or most recent so many games can't be picked out: put that in unsupported and leave page_size 0.
-Default display: view "list", sort "date, time", no options.`;
+A number of games, as in "the next 5 games", is supported: put it in page_size. Results run earliest first, so "next" also needs date_from today. "The last 10 games" or "the most recent game" is supported too: put the number in page_size, set latest to true, and set date_to to today unless the request gives an end date. Otherwise latest is false.
+Default display: view "list", sort "date, time", no options, latest false.`;
   }
   return `${common}
 

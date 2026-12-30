@@ -6,6 +6,7 @@
 //
 // Returns { target, method, params, collect?, problems, choices }.
 //   collect   a games search whose officials must be gathered first (Officials page only)
+//   latest    show only this many games, from the end of the list (see latestGames in collect.js)
 //   problems  text for the person; nothing should run while there are any
 //   choices   [{ field, typed, matches }] where a name fits several people
 //   matched   text naming each person a typed name was taken to mean, when it isn't obvious
@@ -18,6 +19,9 @@ import { matchPerson, matchEntries, norm } from './names.js';
 // RefTown answers 404 to long URLs (5,316 characters failed, 1,773 worked). Its own pages
 // switch to POST for long ID lists, and so do we.
 export const MAX_URL = 1800;
+
+// Stands in for a missing start date, since only a full range was checked on the live site.
+const LONG_AGO = '1/1/2000';
 
 const usDate = (iso) => {
   const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso);
@@ -119,7 +123,7 @@ function compile(filters, fields, ctx, options, out) {
   if (fields === GAME_FIELDS) {
     if (from && to && from > to) problems.push('The start date is after the end date.');
     if (from && from === to) Object.assign(params, { datequal: 'On', Date: usDate(from) });
-    else if (from || to) Object.assign(params, { datequal: 'Between', ...(from && { Date: usDate(from) }), ...(to && { Date2: usDate(to) }) });
+    else if (from || to) Object.assign(params, { datequal: 'Between', Date: from ? usDate(from) : LONG_AGO, ...(to && { Date2: usDate(to) }) });
     else params.datequal = 'All Dates';
   }
 }
@@ -140,6 +144,12 @@ export function buildGames(answer, ctx) {
   Object.assign(out.params, { GameView: GAME_VIEWS[d.view] ?? 0, AltSort: GAME_SORTS[d.sort] ?? 'Date/Time' });
   for (const o of d.options) Object.assign(out.params, GAME_OPTIONS[o]);
   if (d.page_size > 0) out.params.numgames = d.page_size;
+  if (d.latest && d.page_size > 0) {
+    out.latest = d.page_size;
+    // The end of the list is only the latest games when it is a list, in date order.
+    out.params.AltSort = 'Date/Time';
+    if (d.view !== 'flat list') out.params.GameView = GAME_VIEWS.list;
+  }
   return finish(out);
 }
 

@@ -46,13 +46,14 @@ const ctx = await chromium.launchPersistentContext(await mkdtemp(path.join(tmpdi
   channel: 'chromium', headless: true, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
   viewport: { width: 900, height: 500 },
 });
+let ignoreStart = false;   // makes RefTown list from the beginning whatever it is asked
 let workers = 0;   // how many officials the stand-in games list has
 await ctx.route('https://reftown.com/**', (route) => {
   const req = route.request(), url = new URL(req.url());
   const params = Object.fromEntries(req.method() === 'POST' ? new URLSearchParams(req.postData()) : url.searchParams);
   reftown.push({ path: url.pathname, method: req.method(), params });
   if (url.pathname === '/games.asp') {
-    const start = Number(params.start ?? 0), end = Math.min(start + 500, workers);
+    const start = ignoreStart ? 0 : Number(params.start ?? 0), end = Math.min(start + Number(params.numgames ?? 500), workers);
     const rows = workers ? `Records ${start + 1} to ${end} of ${workers} ${Array.from({ length: end - start }, (_, i) => `<a href="roster.asp?RID=${10000 + start + i}">x</a>`).join('')}` : '';
     return route.fulfill({ contentType: 'text/html', body: page(lists + form('games.asp', gameOptions) + rows) });
   }
@@ -207,13 +208,25 @@ try {
     assert.equal(last().path, '/roster.asp'); assert.equal(last().method, 'POST'); assert.equal(last().params.RID.split(',').length, 1200);
     workers = 0;
   });
+  await step('latest games: opens the end of the list, and says so if RefTown does not', async () => {
+    workers = 152;
+    const c = find('10 most recent');
+    await ask('games', c.query, c.answer);
+    assert.equal(last().params.start, '142'); assert.equal(last().params.numgames, '10');
+    await box.getByText('Latest games are at the bottom').waitFor();
+    assert.equal(await box.locator('.error').count(), 0);
+    ignoreStart = true;
+    await ask('games', c.query, c.answer);
+    await box.getByText('RefTown listed games from number 1 instead of 143').waitFor();
+    ignoreStart = false; workers = 0;
+  });
   await step('recent searches: keyboard, closing and clearing', async () => {
     await tab.goto('https://reftown.com/games.asp');
     await openRecent();
     await tab.keyboard.press('ArrowUp');
     assert.equal(await focused(), 'Clear history');
     await tab.keyboard.press('ArrowDown');
-    assert.equal(await focused(), find('Show games with').query);
+    assert.equal(await focused(), find('10 most recent').query);
     await tab.keyboard.press('Escape');
     assert.ok(await box.locator('.menu').isHidden());
     await openRecent();

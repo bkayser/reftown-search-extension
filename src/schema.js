@@ -10,7 +10,7 @@ const pageSize = { type: 'integer' };   // any count; the prompt explains 0
 export const SCHEMAS = {
   games: obj({
     filters: filters(GAME_FIELDS),
-    display: obj({ view: oneOf(GAME_VIEWS), sort: oneOf(GAME_SORTS), options: { type: 'array', items: oneOf(GAME_OPTIONS) }, page_size: pageSize }),
+    display: obj({ view: oneOf(GAME_VIEWS), sort: oneOf(GAME_SORTS), options: { type: 'array', items: oneOf(GAME_OPTIONS) }, page_size: pageSize, latest: { type: 'boolean' } }),
     assumptions: notes, unsupported: notes,
   }),
   officials: obj({

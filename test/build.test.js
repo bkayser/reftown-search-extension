@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build, withOfficials, MAX_URL, toUrl } from '../src/build.js';
 import { matchPerson } from '../src/names.js';
-import { collectOfficials } from '../src/collect.js';
+import { collectOfficials, latestGames } from '../src/collect.js';
 import { userPrompt, systemPrompt } from '../src/prompt.js';
 import { SCHEMAS, routed } from '../src/schema.js';
 import { fixYears } from '../src/years.js';
@@ -21,6 +21,7 @@ for (const c of CASES) {
     assert.equal(plan.params.Search, 'Search');
     subset(plan.params, c.params);
     for (const k of c.absent ?? []) assert.ok(!(k in plan.params), k);
+    assert.equal(plan.latest, c.latest);
     if (c.collect) subset(plan.collect.params, c.collect); else assert.equal(plan.collect, undefined);
   });
 }
@@ -162,4 +163,21 @@ test('the model is asked for the page only while it is undecided', () => {
     assert.ok(!systemPrompt(page, ctx, true).includes('"page"'));
     assert.equal(routed(SCHEMAS[page]).required[0], 'page'); assert.ok(!SCHEMAS[page].required.includes('page'));
   }
+});
+
+test('latest games: counts them, then starts that far from the end', async () => {
+  const plan = { params: { numgames: 10, AltSort: 'Date/Time' }, latest: 10 };
+  const asked = [];
+  const page = (html) => async (p) => { asked.push(p.params.numgames); return html; };
+  const many = await latestGames(plan, page('Records <b>1</b> to 25 of 1,152'));
+  assert.deepEqual([many.params.start, many.params.numgames, many.firstRecord], [1142, 10, 1143]);
+  assert.equal((await latestGames(plan, page('Records 1 to 4 of 4'))).params.start, 0);
+  assert.equal((await latestGames(plan, page('nothing found'))).params.numgames, undefined);
+  assert.deepEqual(asked, [25, 25, 25]);
+});
+
+test('latest games are always a list in date order', () => {
+  const answer = CASES.find((c) => c.latest === 10).answer;
+  const { params } = build('games', { ...answer, display: { ...answer.display, view: 'calendar', sort: 'location, date' } }, gamesCtx);
+  assert.deepEqual([params.GameView, params.AltSort], [0, 'Date/Time']);
 });

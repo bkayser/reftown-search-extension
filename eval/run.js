@@ -32,7 +32,7 @@ if (unknown.length || !Number.isInteger(runs) || runs < 1) { console.error(`I do
 const models = named.length ? named : [MODEL];
 const cases = CASES.filter((c) => !page || c.page === page).flatMap((c) => (c.from ?? ['games', 'officials']).map((from) => ({ ...c, from })));
 
-const requestKey = (p) => JSON.stringify([p.params, p.collect?.params ?? null].map((x) => x && Object.entries(x).map(([k, v]) => [k, String(v)]).sort()));
+const requestKey = (p) => JSON.stringify([p.params, p.collect?.params ?? null, { latest: p.latest ?? 0 }].map((x) => x && Object.entries(x).map(([k, v]) => [k, String(v)]).sort()));
 
 async function attempt(c, spec) {
   const [model, option] = spec.split(':');

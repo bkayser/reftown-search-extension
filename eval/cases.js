@@ -1,6 +1,6 @@
 // Bill's twelve sample queries (2026-12-29) and a few more, with made-up names in place of
 // real people: the answer the model should give, and the parameters that answer must build.
-const g = (filters, display = {}) => ({ filters: list(filters), display: { view: 'list', sort: 'date, time', options: [], page_size: 0, ...display }, assumptions: [], unsupported: [] });
+const g = (filters, display = {}) => ({ filters: list(filters), display: { view: 'list', sort: 'date, time', options: [], page_size: 0, latest: false, ...display }, assumptions: [], unsupported: [] });
 const o = (filters, games = {}, display = {}) => ({ filters: list(filters), game_filters: list(games), display: { columns_mode: 'default', columns: [], sort: 'last name', page_size: 0, ...display }, assumptions: [], unsupported: [] });
 export const list = (f) => Object.entries(f).map(([field, v]) => ({ field, values: [].concat(v) }));
 const oct = { date_from: '2026-10-01', date_to: '2026-10-31' };
@@ -94,4 +94,12 @@ export const CASES = [
     answer: g({ date_from: '2027-01-02', date_to: '2027-01-03', competition: 'CUSC' }, { options: ['show map'] }), params: { ...between('1/2/2027', '1/3/2027'), Payor: '18125', MapEn: 1 } },
   { page: 'games', query: 'NCSC games this weekend still looking for a ref',
     answer: g({ date_from: '2027-01-02', date_to: '2027-01-03', competition: 'NCSC', open_duty: 'Center' }), params: { ...between('1/2/2027', '1/3/2027'), Payor: '18159', Unassigned: 1, DutyTitle: '1' } },
+
+  // A request like the first failed for Bill on the live site (2026-12-30).
+  { page: 'games', query: '10 most recent games officiated by Karen Kowalczyk',
+    answer: g({ official: 'Karen Kowalczyk', date_to: TODAY }, { page_size: 10, latest: true }), params: { ...between('1/1/2000', '12/29/2026'), Official: '502', numgames: 10 }, latest: 10 },
+  { page: 'games', query: "What was Bill Moreau's last game?",
+    answer: g({ official: 'Bill Moreau', date_to: TODAY }, { page_size: 1, latest: true }), params: { Date2: '12/29/2026', Official: '503', numgames: 1 }, latest: 1 },
+  { page: 'games', query: 'last 5 CUSC games in October',
+    answer: g({ ...oct, competition: 'CUSC' }, { page_size: 5, latest: true }), params: { ...between('10/1/2026', '10/31/2026'), Payor: '18125', numgames: 5 }, latest: 5 },
 ];

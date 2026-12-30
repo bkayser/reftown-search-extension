@@ -1,6 +1,6 @@
 // The search box on RefTown's Games and Officials pages.
 import { build, withOfficials, toUrl } from '../src/build.js';
-import { collectOfficials } from '../src/collect.js';
+import { collectOfficials, latestGames, readRecords } from '../src/collect.js';
 import { canReuse } from '../src/history.js';
 import { route } from '../src/route.js';
 import { searchForm, readOptions, readDirectory } from '../src/page.js';
@@ -131,10 +131,15 @@ async function run(asked, picks = {}, skip = false) {
     final = withOfficials(plan, ids);
     if (final.empty) return say('No officials are assigned to any games that match.', ...notes('I assumed:', [...plan.matched, ...answer.assumptions]));
   }
+  if (plan.latest) {
+    say('Counting the games…');
+    final = await latestGames(plan, getHtml);
+    if (final.firstRecord > 1) plan.matched.push('Latest games are at the bottom');
+  }
   const moved = page === PAGE ? [] : [`You wanted the ${TITLES[page]} page`];
   const left = skip ? answer.unsupported.map((t) => `Left out: ${t}`) : [];
   sessionStorage.setItem(LAST, JSON.stringify({ page, search: final.method === 'GET' ? new URL(toUrl(final), location.href).search : null,
-    query, notes: [...moved, ...left, ...plan.matched, ...answer.assumptions] }));
+    firstRecord: final.firstRecord, query, notes: [...moved, ...left, ...plan.matched, ...answer.assumptions] }));
   await saveSearch(page, { query, day, build: __BUILD__, answer, picks, skip });
   say('Opening the results on RefTown…');
   open(final);
@@ -235,6 +240,8 @@ function showLast() {
     if (last.search === null) sessionStorage.removeItem(LAST);   // a POST leaves nothing to compare, so show it once
     input.value = last.query;
     say(...notes('I assumed:', last.notes));
+    const shown = readRecords(document.body.textContent);
+    if (last.firstRecord && shown && shown.from !== last.firstRecord) status.prepend(el('div', { className: 'error', textContent: `RefTown listed games from number ${shown.from} instead of ${last.firstRecord}, so these are not the latest ones.` }));
   } catch { /* nothing to show */ }
 }
 
