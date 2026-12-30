@@ -26,6 +26,11 @@ extension's card, and reload the RefTown page.
 4. For officials picked by their games, `src/collect.js` runs the games search first and gathers
    the officials' ids; `withOfficials()` then restricts the roster to them.
 
+**Recent searches** under the box lists the last ten that ran, separately for Games and Officials
+(`src/history.js`), in Chrome's local extension storage. Picking one the same day reuses the
+model's answer; on a later day, or after a new build, the words go to the model again so that
+"this weekend" and the like are right. RefTown is always searched afresh.
+
 The lists of officials, teams and locations stay in the browser. Claude gets the words typed,
 the menu choices and the competition names. The extension only runs searches and
 changes nothing on RefTown.

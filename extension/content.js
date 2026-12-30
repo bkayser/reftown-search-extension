@@ -1,6 +1,7 @@
 // The search box on RefTown's Games and Officials pages.
 import { build, withOfficials, toUrl } from '../src/build.js';
 import { collectOfficials } from '../src/collect.js';
+import { canReuse } from '../src/history.js';
 import { searchForm, readOptions, readDirectory } from '../src/page.js';
 
 const PAGE = /roster\.asp$/i.test(location.pathname) ? 'officials' : 'games';
@@ -58,6 +59,10 @@ const go = el('button', { textContent: 'Search' });
 const status = el('div', { className: 'status' });
 status.setAttribute('role', 'status');
 const form = el('form', {}, el('label', { htmlFor: 'q', textContent: `Describe the ${PAGE} you want to see` }), el('div', { className: 'row' }, input, go));
+const toggle = el('button', { type: 'button', textContent: 'Recent searches \u25be' });
+toggle.setAttribute('aria-expanded', 'false');
+const menu = el('div', { className: 'menu', hidden: true });
+const recent = el('div', { className: 'recent', hidden: true }, toggle, menu);
 const host = el('div', { id: 'reftown-plain-search' });
 host.attachShadow({ mode: 'open' }).append(el('style', { textContent: `
   :host { all: initial; display: block; margin: 0 0 12px; }
@@ -67,16 +72,23 @@ host.attachShadow({ mode: 'open' }).append(el('style', { textContent: `
   input { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; border: 1px solid #7d8b99; border-radius: 3px; }
   button { font: inherit; padding: 5px 12px; border: 1px solid #1f5a8c; border-radius: 3px; background: #1f5a8c; color: #fff; cursor: pointer; }
   button:disabled { opacity: .55; cursor: default; }
+  .recent { position: relative; margin-top: 6px; }
+  .recent > button { padding: 0; border: 0; background: none; color: #1f5a8c; font-size: 14px; }
+  .menu { position: absolute; z-index: 10000; top: 100%; left: 0; right: 0; margin-top: 4px; padding: 4px 0; max-height: 60vh; overflow-y: auto; background: #fff; border: 1px solid #7d8b99; border-radius: 4px; box-shadow: 0 4px 14px rgb(0 0 0 / .25); }
+  .menu button { display: block; width: 100%; border: 0; border-radius: 0; background: none; color: inherit; text-align: left; overflow-wrap: anywhere; }
+  .menu button:hover, .menu button:focus { background: #e4edf5; outline: none; }
+  .menu .clear { margin-top: 4px; border-top: 1px solid #cdd5dc; color: #1f5a8c; font-size: 14px; }
+  [hidden] { display: none; }
   .status button { margin: 6px 6px 0 0; background: #fff; color: #1f5a8c; }
   .status:not(:empty) { margin-top: 8px; }
   .error { color: #9c1c1c; }
   ul { margin: 2px 0 0; padding-left: 20px; }
-` }), el('div', { className: 'box' }, form, status));
+` }), el('div', { className: 'box' }, form, recent, status));
 
 const say = (...parts) => status.replaceChildren(...parts);
 const problem = (...lines) => say(...lines.map((t) => el('div', { className: 'error', textContent: t })));
 const notes = (title, items) => (items.length ? [el('div', { textContent: title }), el('ul', {}, ...items.map((t) => el('li', { textContent: t })))] : []);
-const button = (text, onclick) => el('button', { type: 'button', textContent: text, onclick });
+const button = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, onclick, className });
 
 let busy = false;
 async function working(fn) {
@@ -87,17 +99,18 @@ async function working(fn) {
 
 // Runs the model's answer. Comes back here after each question to the person, without
 // calling the model again: picks holds who they meant, skip that they accept what's missing.
-async function run(query, answer, ctx, picks = {}, skip = false) {
+async function run(asked, picks = {}, skip = false) {
+  const { query, answer, day, ctx } = asked;
   const plan = build(PAGE, answer, { ...ctx, picks });
   if (plan.problems.length) return problem(...plan.problems);
   if (plan.choices.length) {
     const { field, typed, matches } = plan.choices[0];
     if (matches.length > 12) return problem(`"${typed}" fits ${matches.length} people. Give a fuller name.`);
     return say(el('div', { textContent: `Which "${typed}" do you mean?` }), ...matches.map((m) =>
-      button(m.name, () => working(() => run(query, answer, ctx, { ...picks, [`${field}:${typed}`]: m.id }, skip)))));
+      button(m.name, () => working(() => run(asked, { ...picks, [`${field}:${typed}`]: m.id }, skip)))));
   }
   if (answer.unsupported.length && !skip) {
-    return say(...notes("RefTown can't search on this part:", answer.unsupported), button('Search without it', () => working(() => run(query, answer, ctx, picks, true))));
+    return say(...notes("RefTown can't search on this part:", answer.unsupported), button('Search without it', () => working(() => run(asked, picks, true))));
   }
   let final = plan;
   if (plan.collect) {
@@ -109,6 +122,7 @@ async function run(query, answer, ctx, picks = {}, skip = false) {
   const left = skip ? answer.unsupported.map((t) => `Left out: ${t}`) : [];
   sessionStorage.setItem(LAST, JSON.stringify({ page: PAGE, search: final.method === 'GET' ? new URL(toUrl(final), location.href).search : null,
     query, notes: [...left, ...plan.matched, ...answer.assumptions] }));
+  await saveSearch({ query, day, build: __BUILD__, answer, picks, skip });
   say('Opening the results on RefTown…');
   open(final);
 }
@@ -118,14 +132,21 @@ const localDay = () => { const d = new Date(); return new Date(d - d.getTimezone
 form.addEventListener('submit', (e) => {
   e.preventDefault();
   const query = input.value.trim();
-  if (!query) return;
-  working(async () => {
+  if (query) search(query);
+});
+
+// saved is the entry picked from the recent searches, if it was. Typing the same words again
+// always asks the model, which is the way to get a fresh reading.
+function search(query, saved) {
+  return working(async () => {
     say('Working out the search…');
     const ctx = await loadContext();
+    const day = localDay();
+    if (saved && canReuse(saved, day, __BUILD__)) return run({ query, answer: saved.answer, day, ctx }, saved.picks, saved.skip);
     // Only menus and competition names go to the model; people's names in menus are dropped.
     const { AssignedBy, OwnedBy, UpdatedBy, ...safe } = ctx.options;
     const { AssignedBy: _a, OwnedBy: _o, UpdatedBy: _u, ...safeGames } = ctx.gameOptions ?? {};
-    const request = { page: PAGE, query, today: localDay(),
+    const request = { page: PAGE, query, today: day,
       ctx: { options: safe, ...(ctx.gameOptions && { gameOptions: safeGames }), directory: { payors: ctx.directory.payors } } };
     const { answer, error, settings } = await chrome.runtime.sendMessage({ type: 'interpret', request });
     if (error) {
@@ -133,9 +154,57 @@ form.addEventListener('submit', (e) => {
       if (settings) status.append(button('Open settings', () => chrome.runtime.sendMessage({ type: 'settings' })));
       return;
     }
-    await run(query, answer, ctx);
+    // Who they meant by a name still holds. What they agreed to leave out may not, so that is asked again.
+    await run({ query, answer, day, ctx }, saved?.picks);
   });
+}
+
+// ---- recent searches -------------------------------------------------------------
+
+const history = async (request) => (await chrome.runtime.sendMessage({ type: 'history', request: { page: PAGE, ...request } })).list ?? [];
+
+// Losing the history is no reason to stop a search.
+const saveSearch = (entry) => history({ add: entry }).catch(() => {});
+
+function showMenu(open) {
+  menu.hidden = !open;
+  toggle.setAttribute('aria-expanded', String(open));
+}
+
+async function refreshRecent() {
+  const list = await history().catch(() => []);
+  menu.replaceChildren(...list.map((entry) => button(entry.query, () => {
+    if (busy) return;
+    showMenu(false);
+    input.value = entry.query;
+    search(entry.query, entry);
+  })), button('Clear history', async () => {
+    await history({ clear: true }).catch(() => {});
+    showMenu(false);
+    await refreshRecent();
+    input.focus();
+  }, 'clear'));
+  recent.hidden = !list.length;
+}
+
+toggle.addEventListener('click', async () => {
+  if (!menu.hidden) return showMenu(false);
+  await refreshRecent();   // another tab may have searched since
+  showMenu(true);
+  menu.firstElementChild.focus();
 });
+recent.addEventListener('keydown', (e) => {
+  if (menu.hidden) return;
+  if (e.key === 'Escape') { showMenu(false); toggle.focus(); return; }
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const items = [...menu.children], at = items.indexOf(host.shadowRoot.activeElement);
+  items[(at + step + items.length) % items.length].focus();
+});
+// Close when the click or the focus goes elsewhere, inside the box or out on the page.
+document.addEventListener('pointerdown', (e) => { if (!e.composedPath().includes(recent)) showMenu(false); }, true);
+recent.addEventListener('focusout', (e) => { if (e.relatedTarget && !recent.contains(e.relatedTarget)) showMenu(false); });
 
 // On the results page, show what was asked and how it was read.
 function showLast() {
@@ -153,5 +222,7 @@ if (target && !document.getElementById(host.id)) {
   // Keep RefTown's own key handlers away from what is typed here.
   for (const type of ['keydown', 'keyup', 'keypress']) host.addEventListener(type, (e) => e.stopPropagation());
   target.before(host);
+  refreshRecent();
+  addEventListener('pageshow', (e) => { if (e.persisted) refreshRecent(); });   // back button
   showLast();
 }

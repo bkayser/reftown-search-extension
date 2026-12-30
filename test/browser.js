@@ -75,6 +75,14 @@ const ask = async (where, q, a, { navigates = true } = {}) => {
   await nav;
 };
 const last = () => reftown.at(-1);
+const openRecent = async () => { await box.getByRole('button', { name: 'Recent searches' }).click(); await box.locator('.menu').waitFor(); };
+const focused = () => tab.evaluate(() => document.querySelector('#reftown-plain-search').shadowRoot.activeElement?.textContent);
+// Makes the saved searches look like yesterday's.
+const age = (page) => sw.evaluate(async (p) => {
+  const { history } = await chrome.storage.local.get('history');
+  history[p] = history[p].map((e) => ({ ...e, day: '2020-01-01' }));
+  await chrome.storage.local.set({ history });
+}, page);
 const step = async (name, fn) => { await fn(); console.log(`ok  ${name}`); };
 const find = (s) => CASES.find((c) => c.query.includes(s));
 
@@ -139,12 +147,63 @@ try {
     await box.getByText('No officials are assigned').waitFor();
     assert.ok(!reftown.some((r) => r.path === '/roster.asp'));
   });
+  await step('recent searches: listed per page, and picking one the same day skips the model', async () => {
+    await tab.goto('https://reftown.com/games.asp');
+    await openRecent();
+    const c = find('CUSC');
+    const items = await box.locator('.menu button').allTextContents();
+    assert.deepEqual(items, [find('Kowalczik').query, c.query, 'Clear history']);
+    modelRequests = []; reftown = [];
+    await Promise.all([tab.waitForNavigation(), box.getByRole('button', { name: c.query }).click()]);
+    assert.equal(last().params.Payor, '18125'); assert.equal(modelRequests.length, 0);
+    assert.equal(await box.locator('input').inputValue(), c.query);
+    await openRecent();
+    assert.equal(await box.locator('.menu button').first().textContent(), c.query);
+  });
+  await step('recent searches: remembers who was meant and what was left out', async () => {
+    for (const [name, check] of [['Show Kowalczyk', () => assert.equal(last().params.RID, '502')], ['x', () => assert.equal(last().params.Zone, '5')]]) {
+      await tab.goto('https://reftown.com/roster.asp');
+      await openRecent(); modelRequests = [];
+      await Promise.all([tab.waitForNavigation(), box.getByRole('button', { name, exact: true }).click()]);
+      check(); assert.equal(modelRequests.length, 0);
+    }
+  });
+  await step('recent searches: on a later day the model is asked again, keeping who was meant', async () => {
+    await age('officials');
+    await tab.goto('https://reftown.com/roster.asp');
+    await openRecent(); modelRequests = [];
+    answer = { ...find('Moreau').answer, filters: [{ field: 'name', values: ['Kowalczyk'] }] };
+    await Promise.all([tab.waitForNavigation(), box.getByRole('button', { name: 'Show Kowalczyk' }).click()]);
+    assert.equal(modelRequests.length, 1); assert.equal(last().params.RID, '502');
+    await openRecent(); modelRequests = [];
+    answer = { ...find('available').answer, unsupported: ['available this Saturday'] };
+    await box.getByRole('button', { name: 'x', exact: true }).click();
+    await box.getByRole('button', { name: 'Search without it' }).waitFor();   // asked again, not skipped silently
+  });
+  await step('recent searches: keyboard, closing and clearing', async () => {
+    await tab.goto('https://reftown.com/games.asp');
+    await openRecent();
+    await tab.keyboard.press('ArrowUp');
+    assert.equal(await focused(), 'Clear history');
+    await tab.keyboard.press('ArrowDown');
+    assert.equal(await focused(), find('CUSC').query);
+    await tab.keyboard.press('Escape');
+    assert.ok(await box.locator('.menu').isHidden());
+    await openRecent();
+    await tab.mouse.click(5, 480);
+    assert.ok(await box.locator('.menu').isHidden());
+    await openRecent();
+    await box.getByRole('button', { name: 'Clear history' }).click();
+    await box.locator('.recent').waitFor({ state: 'hidden' });
+    const kept = await sw.evaluate(() => chrome.storage.local.get(['history', 'apiKey']));
+    assert.equal(kept.history.games.length, 0); assert.ok(kept.history.officials.length); assert.ok(kept.apiKey);
+  });
   await step('a rejected key is explained', async () => {
     await setKey('bad');
     await ask('games', 'x', find('CUSC').answer, { navigates: false });
     await box.getByText('Anthropic rejected the API key.').waitFor();
     assert.ok(await box.locator('form button').isEnabled());
   });
-  if (process.env.SHOT) { await setKey('sk-test-1234'); const c = find('CUSC'); await ask('games', c.query, { ...c.answer, assumptions: ['October means October 2026, the nearest October to today'] }); await tab.screenshot({ path: process.env.SHOT }); }
+  if (process.env.SHOT) { await setKey('sk-test-1234'); const c = find('CUSC'); await ask('games', c.query, { ...c.answer, assumptions: ['October means October 2026, the nearest October to today'] }); for (const q of ['Kowalczik', 'open center', 'solo games']) { const r = find(q); await ask('games', r.query, r.answer); } await openRecent(); await tab.screenshot({ path: process.env.SHOT }); }
   assert.deepEqual(errors, []);
 } finally { await ctx.close(); model.close(); }

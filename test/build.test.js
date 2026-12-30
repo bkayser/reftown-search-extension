@@ -6,6 +6,7 @@ import { collectOfficials } from '../src/collect.js';
 import { userPrompt } from '../src/prompt.js';
 import { SCHEMAS } from '../src/schema.js';
 import { fixYears } from '../src/years.js';
+import { remember, canReuse, HISTORY_SIZE } from '../src/history.js';
 import { CASES, TODAY } from '../eval/cases.js';
 import { gamesCtx, officialsCtx, directory } from './fixture.js';
 
@@ -114,4 +115,26 @@ test('the year check is on for every sample query that leaves the year out', () 
     const old = { filters: [{ field: 'date_from', values: ['2025-12-01'] }], assumptions: [] };
     assert.equal(fixYears(old, query, TODAY).filters[0].values[0], '2026-12-01', query);
   }
+});
+
+test('history: newest first, repeats move up, ten kept', () => {
+  let list = [];
+  for (let i = 1; i <= 12; i++) list = remember(list, { query: `q${i}` });
+  assert.equal(list.length, HISTORY_SIZE);
+  assert.deepEqual([list[0].query, list.at(-1).query], ['q12', 'q3']);
+  list = remember(list, { query: ' Q5 ' });
+  assert.deepEqual([list.length, list[0].query, list.filter((e) => /5/.test(e.query)).length], [10, ' Q5 ', 1]);
+});
+
+test('history: an answer is reused only on its own day and build', () => {
+  const e = { day: '2026-12-30', build: 'a' };
+  assert.ok(canReuse(e, '2026-12-30', 'a'));
+  assert.ok(!canReuse(e, '2026-12-31', 'a'));
+  assert.ok(!canReuse(e, '2026-12-30', 'b'));
+});
+
+test('a remembered person who is gone never drops the name filter', () => {
+  const answer = { ...CASES.find((c) => c.query.includes('Moreau')).answer, filters: [{ field: 'name', values: ['Kowalczyk'] }] };
+  const plan = build('officials', answer, { ...officialsCtx, picks: { 'name:Kowalczyk': '99999999' } });
+  assert.equal(plan.choices.length, 1);
 });
