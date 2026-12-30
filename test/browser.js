@@ -24,7 +24,8 @@ var ON = [];\nON = ${JSON.stringify(directory.officials.map((e) => e.name))};\nv
 </script>`;
 const page = (body) => `<html><head><title>RefTown - TEST</title></head><body style="background:#ccc"><div class="rtcontent"><div>${body}</div></div></body></html>`;
 
-let answer, modelRequests = [], reftown = [];
+let answer,   // one answer, or a list to give in turn
+   modelRequests = [], reftown = [];
 const model = http.createServer((req, res) => {
   let body = '';
   req.on('data', (d) => { body += d; }).on('end', () => {
@@ -34,7 +35,7 @@ const model = http.createServer((req, res) => {
     res.setHeader('content-type', 'application/json');
     if (req.headers.authorization === 'Bearer bad') { res.statusCode = 401; return res.end('{"type":"error","error":{"type":"authentication_error","message":"invalid"}}'); }
     res.end(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'x', stop_reason: 'end_turn',
-      content: [{ type: 'text', text: JSON.stringify(answer) }], usage: { input_tokens: 1, output_tokens: 1 } }));
+      content: [{ type: 'text', text: JSON.stringify(Array.isArray(answer) ? answer.shift() : answer) }], usage: { input_tokens: 1, output_tokens: 1 } }));
   });
 }).listen(0, '127.0.0.1');
 await new Promise((r) => model.once('listening', r));
@@ -45,13 +46,14 @@ const ctx = await chromium.launchPersistentContext(await mkdtemp(path.join(tmpdi
   channel: 'chromium', headless: true, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
   viewport: { width: 900, height: 500 },
 });
+let ignoreStart = false;   // makes RefTown list from the beginning whatever it is asked
 let workers = 0;   // how many officials the stand-in games list has
 await ctx.route('https://reftown.com/**', (route) => {
   const req = route.request(), url = new URL(req.url());
   const params = Object.fromEntries(req.method() === 'POST' ? new URLSearchParams(req.postData()) : url.searchParams);
   reftown.push({ path: url.pathname, method: req.method(), params });
   if (url.pathname === '/games.asp') {
-    const start = Number(params.start ?? 0), end = Math.min(start + 500, workers);
+    const start = ignoreStart ? 0 : Number(params.start ?? 0), end = Math.min(start + Number(params.numgames ?? 500), workers);
     const rows = workers ? `Records ${start + 1} to ${end} of ${workers} ${Array.from({ length: end - start }, (_, i) => `<a href="roster.asp?RID=${10000 + start + i}">x</a>`).join('')}` : '';
     return route.fulfill({ contentType: 'text/html', body: page(lists + form('games.asp', gameOptions) + rows) });
   }
@@ -122,7 +124,7 @@ try {
   await step('a name that fits two people asks which, without a second model call', async () => {
     await ask('officials', 'Show Kowalczyk', { ...find('Moreau').answer, filters: [{ field: 'name', values: ['Kowalczyk'] }] }, { navigates: false });
     await Promise.all([tab.waitForNavigation(), box.getByRole('button', { name: 'Kowalczyk, Karen' }).click()]);
-    assert.equal(last().params.RID, '502'); assert.equal(last().params.Active, 'Active'); assert.equal(modelRequests.length, 1);
+    assert.equal(last().params.RID, '502'); assert.equal(last().params.Active, 'Active,Inactive'); assert.equal(modelRequests.length, 1);
   });
   await step('a part RefTown cannot search is reported before anything runs', async () => {
     await ask('officials', 'x', { ...find('available').answer, unsupported: ['available this Saturday'] }, { navigates: false });
@@ -180,13 +182,51 @@ try {
     await box.getByRole('button', { name: 'x', exact: true }).click();
     await box.getByRole('button', { name: 'Search without it' }).waitFor();   // asked again, not skipped silently
   });
+  await step('a request for the other page runs there and is listed there', async () => {
+    const c = find('How old');
+    await ask('games', c.query, [{ ...find('CUSC').answer, page: 'officials', filters: [] }, c.answer]);
+    assert.equal(modelRequests.length, 2);
+    assert.ok(modelRequests[0].body.includes('Which page')); assert.ok(!modelRequests[1].body.includes('Which page'));
+    assert.equal(last().path, '/roster.asp'); assert.equal(last().params.RID, '502'); assert.equal(last().params.ShowDoB, '1');
+    await box.getByText('You wanted the Officials page').waitFor();
+    assert.equal(await box.locator('input').inputValue(), c.query);
+    await openRecent();
+    assert.equal(await box.locator('.menu button').first().textContent(), c.query);
+
+    const d = find('Show games with');
+    await ask('officials', d.query, [{ ...c.answer, page: 'games', filters: [] }, d.answer]);
+    assert.equal(last().path, '/games.asp'); assert.equal(last().params.Official, '503');
+    await box.getByText('You wanted the Games page').waitFor();
+  });
+  await step('from Games: which person, and officials picked by their games', async () => {
+    const other = { ...find('CUSC').answer, page: 'officials', filters: [] };
+    await ask('games', 'Show Kowalczyk', [other, { ...find('Moreau').answer, filters: [{ field: 'name', values: ['Kowalczyk'] }] }], { navigates: false });
+    await Promise.all([tab.waitForNavigation(), box.getByRole('button', { name: 'Kowalczyk, Karen' }).click()]);
+    assert.equal(last().path, '/roster.asp'); assert.equal(last().params.RID, '502');
+    workers = 1200;
+    await ask('games', 'x', [other, find('Show only the age').answer]);
+    assert.equal(last().path, '/roster.asp'); assert.equal(last().method, 'POST'); assert.equal(last().params.RID.split(',').length, 1200);
+    workers = 0;
+  });
+  await step('latest games: opens the end of the list, and says so if RefTown does not', async () => {
+    workers = 152;
+    const c = find('10 most recent');
+    await ask('games', c.query, c.answer);
+    assert.equal(last().params.start, '142'); assert.equal(last().params.numgames, '10');
+    await box.getByText('Latest games are at the bottom').waitFor();
+    assert.equal(await box.locator('.error').count(), 0);
+    ignoreStart = true;
+    await ask('games', c.query, c.answer);
+    await box.getByText('RefTown listed games from number 1 instead of 143').waitFor();
+    ignoreStart = false; workers = 0;
+  });
   await step('recent searches: keyboard, closing and clearing', async () => {
     await tab.goto('https://reftown.com/games.asp');
     await openRecent();
     await tab.keyboard.press('ArrowUp');
     assert.equal(await focused(), 'Clear history');
     await tab.keyboard.press('ArrowDown');
-    assert.equal(await focused(), find('CUSC').query);
+    assert.equal(await focused(), find('10 most recent').query);
     await tab.keyboard.press('Escape');
     assert.ok(await box.locator('.menu').isHidden());
     await openRecent();

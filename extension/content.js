@@ -1,7 +1,8 @@
 // The search box on RefTown's Games and Officials pages.
 import { build, withOfficials, toUrl } from '../src/build.js';
-import { collectOfficials } from '../src/collect.js';
+import { collectOfficials, latestGames, readRecords } from '../src/collect.js';
 import { canReuse } from '../src/history.js';
+import { route } from '../src/route.js';
 import { searchForm, readOptions, readDirectory } from '../src/page.js';
 
 const PAGE = /roster\.asp$/i.test(location.pathname) ? 'officials' : 'games';
@@ -9,7 +10,8 @@ const EXAMPLES = {
   games: 'Games after 5 pm in Portland the first weekend in October, sorted by location',
   officials: 'Officials under 18 who worked in September, with license status',
 };
-const LAST = 'rse:last', LISTS = 'rse:lists', LISTS_MAX_AGE = 30 * 60_000;
+const TITLES = { games: 'Games', officials: 'Officials' };
+const LAST = 'rse:last', LISTS = 'rse:lists', ROSTER_MENUS = 'rse:roster-menus', LISTS_MAX_AGE = 30 * 60_000;
 
 // ---- RefTown -----------------------------------------------------------------
 
@@ -23,19 +25,26 @@ async function getHtml(plan) {
   return html;
 }
 
-// The name lists are only on the Games page. On Officials they are fetched from there and
-// kept for this tab (sessionStorage), since that page takes several seconds.
-async function loadContext() {
-  const options = readOptions(document);
-  if (PAGE === 'games') return { options, directory: readDirectory(document) };
+// Keeps what load() returns for this tab, since RefTown's pages can take several seconds.
+async function kept(key, load) {
   try {
-    const kept = JSON.parse(sessionStorage.getItem(LISTS));
-    if (kept && Date.now() - kept.at < LISTS_MAX_AGE) return { options, ...kept.lists };
-  } catch { /* unreadable: fetch again */ }
-  const doc = new DOMParser().parseFromString(await getHtml({ target: 'games.asp', params: {}, method: 'GET' }), 'text/html');
-  const lists = { gameOptions: readOptions(doc), directory: readDirectory(doc) };
-  try { sessionStorage.setItem(LISTS, JSON.stringify({ at: Date.now(), lists })); } catch { /* full: not kept */ }
-  return { options, ...lists };
+    const { at, lists } = JSON.parse(sessionStorage.getItem(key));
+    if (Date.now() - at < LISTS_MAX_AGE) return lists;
+  } catch { /* nothing kept, or unreadable: fetch again */ }
+  const lists = await load();
+  try { sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), lists })); } catch { /* full: not kept */ }
+  return lists;
+}
+const fetchPage = async (target) => new DOMParser().parseFromString(await getHtml({ target, params: {}, method: 'GET' }), 'text/html');
+
+// What a search on the given page needs. The name lists are only on the Games page, and each
+// page has its own menus; whatever this page doesn't have is fetched from the other.
+async function loadContext(page) {
+  const readGames = (doc) => ({ gameOptions: readOptions(doc), directory: readDirectory(doc) });
+  const { gameOptions, directory } = PAGE === 'games' ? readGames(document) : await kept(LISTS, async () => readGames(await fetchPage('games.asp')));
+  if (page === 'games') return { options: gameOptions, directory };
+  const options = PAGE === 'officials' ? readOptions(document) : await kept(ROSTER_MENUS, async () => readOptions(await fetchPage('roster.asp')));
+  return { options, gameOptions, directory };
 }
 
 function open(plan) {
@@ -58,7 +67,7 @@ const input = el('input', { type: 'text', id: 'q', placeholder: EXAMPLES[PAGE], 
 const go = el('button', { textContent: 'Search' });
 const status = el('div', { className: 'status' });
 status.setAttribute('role', 'status');
-const form = el('form', {}, el('label', { htmlFor: 'q', textContent: `Describe the ${PAGE} you want to see` }), el('div', { className: 'row' }, input, go));
+const form = el('form', {}, el('label', { htmlFor: 'q', textContent: 'Describe the games or officials you want to see' }), el('div', { className: 'row' }, input, go));
 const toggle = el('button', { type: 'button', textContent: 'Recent searches \u25be' });
 toggle.setAttribute('aria-expanded', 'false');
 const menu = el('div', { className: 'menu', hidden: true });
@@ -94,14 +103,17 @@ let busy = false;
 async function working(fn) {
   if (busy) return;
   busy = go.disabled = true;
-  try { await fn(); } catch (e) { problem(e.message); } finally { busy = go.disabled = false; }
+  try { await fn(); } catch (e) {
+    problem(e.message);
+    if (e.settings) status.append(button('Open settings', () => chrome.runtime.sendMessage({ type: 'settings' })));
+  } finally { busy = go.disabled = false; }
 }
 
 // Runs the model's answer. Comes back here after each question to the person, without
 // calling the model again: picks holds who they meant, skip that they accept what's missing.
 async function run(asked, picks = {}, skip = false) {
-  const { query, answer, day, ctx } = asked;
-  const plan = build(PAGE, answer, { ...ctx, picks });
+  const { page, query, answer, day, ctx } = asked;
+  const plan = build(page, answer, { ...ctx, picks });
   if (plan.problems.length) return problem(...plan.problems);
   if (plan.choices.length) {
     const { field, typed, matches } = plan.choices[0];
@@ -119,10 +131,16 @@ async function run(asked, picks = {}, skip = false) {
     final = withOfficials(plan, ids);
     if (final.empty) return say('No officials are assigned to any games that match.', ...notes('I assumed:', [...plan.matched, ...answer.assumptions]));
   }
+  if (plan.latest) {
+    say('Counting the games…');
+    final = await latestGames(plan, getHtml);
+    if (final.firstRecord > 1) plan.matched.push('Latest games are at the bottom');
+  }
+  const moved = page === PAGE ? [] : [`You wanted the ${TITLES[page]} page`];
   const left = skip ? answer.unsupported.map((t) => `Left out: ${t}`) : [];
-  sessionStorage.setItem(LAST, JSON.stringify({ page: PAGE, search: final.method === 'GET' ? new URL(toUrl(final), location.href).search : null,
-    query, notes: [...left, ...plan.matched, ...answer.assumptions] }));
-  await saveSearch({ query, day, build: __BUILD__, answer, picks, skip });
+  sessionStorage.setItem(LAST, JSON.stringify({ page, search: final.method === 'GET' ? new URL(toUrl(final), location.href).search : null,
+    firstRecord: final.firstRecord, query, notes: [...moved, ...left, ...plan.matched, ...answer.assumptions] }));
+  await saveSearch(page, { query, day, build: __BUILD__, answer, picks, skip });
   say('Opening the results on RefTown…');
   open(final);
 }
@@ -135,27 +153,35 @@ form.addEventListener('submit', (e) => {
   if (query) search(query);
 });
 
+// Asks the model to read the request with one page's fields.
+async function interpret(page, settled, query, day, ctx) {
+  // Only menus and competition names go to the model; people's names in menus are dropped.
+  const { AssignedBy, OwnedBy, UpdatedBy, ...safe } = ctx.options;
+  const { AssignedBy: _a, OwnedBy: _o, UpdatedBy: _u, ...safeGames } = ctx.gameOptions ?? {};
+  const request = { page, settled, query, today: day,
+    ctx: { options: safe, ...(ctx.gameOptions && { gameOptions: safeGames }), directory: { payors: ctx.directory.payors } } };
+  const { answer, error, settings } = await chrome.runtime.sendMessage({ type: 'interpret', request });
+  if (error) throw Object.assign(new Error(error), { settings });
+  return answer;
+}
+
 // saved is the entry picked from the recent searches, if it was. Typing the same words again
 // always asks the model, which is the way to get a fresh reading.
 function search(query, saved) {
   return working(async () => {
     say('Working out the search…');
-    const ctx = await loadContext();
     const day = localDay();
-    if (saved && canReuse(saved, day, __BUILD__)) return run({ query, answer: saved.answer, day, ctx }, saved.picks, saved.skip);
-    // Only menus and competition names go to the model; people's names in menus are dropped.
-    const { AssignedBy, OwnedBy, UpdatedBy, ...safe } = ctx.options;
-    const { AssignedBy: _a, OwnedBy: _o, UpdatedBy: _u, ...safeGames } = ctx.gameOptions ?? {};
-    const request = { page: PAGE, query, today: day,
-      ctx: { options: safe, ...(ctx.gameOptions && { gameOptions: safeGames }), directory: { payors: ctx.directory.payors } } };
-    const { answer, error, settings } = await chrome.runtime.sendMessage({ type: 'interpret', request });
-    if (error) {
-      problem(error);
-      if (settings) status.append(button('Open settings', () => chrome.runtime.sendMessage({ type: 'settings' })));
-      return;
-    }
+    if (saved && canReuse(saved, day, __BUILD__)) return run({ page: PAGE, query, answer: saved.answer, day, ctx: await loadContext(PAGE) }, saved.picks, saved.skip);
+    let ctx;
+    const ask = async (page, settled) => {
+      if (page !== PAGE) say(`Switching to the ${TITLES[page]} page…`);
+      ctx = await loadContext(page);
+      return interpret(page, settled, query, day, ctx);
+    };
+    // A saved search is listed under the page it ran on, so it stays there.
+    const { page, answer } = saved ? { page: PAGE, answer: await ask(PAGE, true) } : await route(ask, PAGE);
     // Who they meant by a name still holds. What they agreed to leave out may not, so that is asked again.
-    await run({ query, answer, day, ctx }, saved?.picks);
+    await run({ page, query, answer, day, ctx }, saved?.picks);
   });
 }
 
@@ -164,7 +190,7 @@ function search(query, saved) {
 const history = async (request) => (await chrome.runtime.sendMessage({ type: 'history', request: { page: PAGE, ...request } })).list ?? [];
 
 // Losing the history is no reason to stop a search.
-const saveSearch = (entry) => history({ add: entry }).catch(() => {});
+const saveSearch = (page, entry) => history({ page, add: entry }).catch(() => {});
 
 function showMenu(open) {
   menu.hidden = !open;
@@ -214,6 +240,8 @@ function showLast() {
     if (last.search === null) sessionStorage.removeItem(LAST);   // a POST leaves nothing to compare, so show it once
     input.value = last.query;
     say(...notes('I assumed:', last.notes));
+    const shown = readRecords(document.body.textContent);
+    if (last.firstRecord && shown && shown.from !== last.firstRecord) status.prepend(el('div', { className: 'error', textContent: `RefTown listed games from number ${shown.from} instead of ${last.firstRecord}, so these are not the latest ones.` }));
   } catch { /* nothing to show */ }
 }
 

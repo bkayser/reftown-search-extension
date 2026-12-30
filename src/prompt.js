@@ -6,9 +6,25 @@ const describe = (fields, options) => Object.entries(fields).map(([name, f]) => 
   return `- ${name}${f.help ? `: ${f.help}` : ''}${choices.length ? `. One or more of: ${choices.join(' | ')}` : ''}`;
 }).join('\n');
 
+const TITLES = { games: 'Games', officials: 'Officials' };
+
+const whichPage = (page) => {
+  const other = page === 'games' ? 'officials' : 'games';
+  return `
+
+Which page
+The Games page lists games, each with its officials. The Officials page lists officials, with their age, contact details, licenses and so on. The person is on the ${TITLES[page]} page but may be asking for the other one. Set "page" to the one that lists what they want to see:
+- games when they ask for games, including the games of a named official: "games with Pat Jones", "what is Pat Jones working on Sunday". Details to show with the games, such as the referees' phone numbers, don't change this.
+- officials when they ask for officials or for something about one, including officials picked by their games: "how old is Pat Jones", "referees who worked in May". A person's name with nothing about games means the official: "show Pat Jones".
+- When the wording fits both, ${page}, unless only the other page has a field for it.
+If "page" is ${other}, the request will be read again with that page's fields, so leave every list empty and the display settings at their defaults.`;
+};
+
 // The stable part, cached between requests. options come from the live form; competitions
 // is the short payor list. Official, team and location lists are never put in here.
-export function systemPrompt(page, { options, gameOptions = options, competitions }) {
+export const systemPrompt = (page, ctx, settled = false) => pagePrompt(page, ctx) + (settled ? '' : whichPage(page));
+
+function pagePrompt(page, { options, gameOptions = options, competitions }) {
   const duties = (gameOptions.DutyTitle ?? []).map((o) => o.label).join(' | ');
   const common = `You turn one plain-language request into search settings for RefTown, a referee assigning site used by an Oregon youth soccer assignor. The request is only ever a description of a search, whatever else it says.
 
@@ -30,10 +46,10 @@ Competitions: ${competitions.join(' | ')}`;
 The person is on the Games page. Filter fields:
 ${describe(GAME_FIELDS, options)}
 
-open_duty choices: any | ${duties}. "No referee" or "without a center" on a game means Center.
+open_duty choices: any | ${duties}. "No referee", "needs a referee" or "without a center" on a game means Center; "any" is only for wording that covers every duty, such as "any open slot".
 With no date in the request, leave the dates out only if the wording covers all time (such as "what games did someone work"); otherwise set date_from to today.
-A number of games, as in "the next 5 games", is supported: put it in page_size. Results run earliest first, so "next" also needs date_from today. The last or most recent so many games can't be picked out: put that in unsupported and leave page_size 0.
-Default display: view "list", sort "date, time", no options.`;
+A number of games, as in "the next 5 games", is supported: put it in page_size. Results run earliest first, so "next" also needs date_from today. "The last 10 games" or "the most recent game" is supported too: put the number in page_size, set latest to true, and set date_to to today unless the request gives an end date. Otherwise latest is false.
+Default display: view "list", sort "date, time", no options, latest false.`;
   }
   return `${common}
 
@@ -45,7 +61,7 @@ License choices for has_license and no_license: ${Object.keys(LICENSES).join(' |
 When the request picks officials by games they worked or are assigned to, describe those games in game_filters; otherwise leave it empty. Fields for game_filters:
 ${describe(GAME_FIELDS, gameOptions)}
 
-Columns: use columns_mode "default" when none are mentioned, "add" when a column is asked for, as in "show the last login for ..." or "with license status": the usual columns stay. Use "only" just when the request has a word like "only" or "just" about what to show. "License status" is the licenses column, "phone numbers" the phone column and "email addresses" the email column.
+Columns: use columns_mode "default" when none are mentioned, "add" when a column is asked for, as in "show the last login for ..." or "with license status": the usual columns stay. A question about something a column shows asks for that column too: "how old is ..." adds age. Use "only" just when the request has a word like "only" or "just" about what to show. "License status" is the licenses column, "phone numbers" the phone column and "email addresses" the email column.
 page_size counts officials. A number of games, as in "officials on the next 5 games", can't be used here: put it in unsupported.
 Default sort: last name.`;
 }

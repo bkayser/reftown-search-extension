@@ -17,13 +17,17 @@ extension's card, and reload the RefTown page.
 ## How it works
 
 1. `extension/content.js` draws the box and reads the form's menus and name lists off the page
-   (`src/page.js`). On Officials the name lists come from the Games page, kept 30 minutes per tab.
+   (`src/page.js`). What only the other page has is fetched from there and kept 30 minutes per tab.
 2. `extension/background.js` holds the API key and sends the request to Claude with the field
    list (`src/fields.js`, `src/prompt.js`). It gets back labels and typed names
    (`src/schema.js`), never RefTown parameters.
 3. `src/build.js` checks every value, matches names to RefTown ids (`src/names.js`) and builds
    the search, display settings included. Anything it can't match stops the search with a message.
-4. For officials picked by their games, `src/collect.js` runs the games search first and gathers
+4. A request can be typed on either page. The model first says which page it belongs on, and
+   `src/route.js` has it read again with the other page's fields when needed; the results open there.
+5. RefTown lists games earliest first, so for "the last 10 games" `latestGames()` in
+   `src/collect.js` counts the matches and opens the end of the list.
+6. For officials picked by their games, `src/collect.js` runs the games search first and gathers
    the officials' ids; `withOfficials()` then restricts the roster to them.
 
 **Recent searches** under the box lists the last ten that ran, separately for Games and Officials
@@ -39,7 +43,9 @@ changes nothing on RefTown.
 
     npm test               # no network
     npm run test:browser   # the built extension in Chromium, stand-in RefTown; needs Playwright
-    npm run eval           # sends eval/cases.js to Claude; needs ANTHROPIC_API_KEY
+    npm run eval           # sends eval/cases.js to Claude; signs in with `ant auth login`,
+                           # or ANTHROPIC_API_KEY from the shell or a .env file here (git ignores it).
+                           # ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
     npm run eval -- --runs=5 claude-haiku-5-5 claude-sonnet-5-6   # compare models
 
 Use made-up people in tests and cases. Real officials are often minors.

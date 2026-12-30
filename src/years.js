@@ -5,7 +5,7 @@
 // Wording that can reach further back, or names a year itself.
 const FAR_BACK = /\b(19|20)\d\d\b|\d\/\d{1,2}\/\d\d\b|'\d\d\b|\b(last|previous|prior|past|ago|since|years?|seasons?|history|earlier|all time|ever)\b/i;
 // The same words where they say nothing about how far back to look.
-const HARMLESS = /\blast[\s-]+(log(ged|s)?[\s-]*(in|on)s?|sign(ed)?[\s-]*(in|on)s?|names?|(up)?dated?|changed?|modified|edited|active)\b|\bservice years?\b|\byears?[\s-]+(old|of age|of service)\b|\b(past|prior to|earlier than) \d{1,2}(:\d\d)?\s*([ap]\.?m\b|o'clock)/gi;
+const HARMLESS = /\blast[\s-]+(log(ged|s)?[\s-]*(in|on)s?|sign(ed)?[\s-]*(in|on)s?|names?|(up)?dated?|changed?|modified|edited|active)\b|\bservice years?\b|\byears?[\s-]+(old|of age|of service)\b|\b(past|prior to|earlier than) \d{1,2}(:\d\d)?\s*([ap]\.?m\b|o'clock)|\blast game\b|\b(last|past|previous) \d+ ((?!years?\b|seasons?\b)[\w']+ ){0,3}games\b/gi;
 const DATE_FIELDS = /_(from|to)$/;
 const ISO = /^\d{4}-\d\d-\d\d$/;
 

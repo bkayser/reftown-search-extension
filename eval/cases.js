@@ -1,6 +1,6 @@
 // Bill's twelve sample queries (2026-12-29) and a few more, with made-up names in place of
 // real people: the answer the model should give, and the parameters that answer must build.
-const g = (filters, display = {}) => ({ filters: list(filters), display: { view: 'list', sort: 'date, time', options: [], page_size: 0, ...display }, assumptions: [], unsupported: [] });
+const g = (filters, display = {}) => ({ filters: list(filters), display: { view: 'list', sort: 'date, time', options: [], page_size: 0, latest: false, ...display }, assumptions: [], unsupported: [] });
 const o = (filters, games = {}, display = {}) => ({ filters: list(filters), game_filters: list(games), display: { columns_mode: 'default', columns: [], sort: 'last name', page_size: 0, ...display }, assumptions: [], unsupported: [] });
 export const list = (f) => Object.entries(f).map(([field, v]) => ({ field, values: [].concat(v) }));
 const oct = { date_from: '2026-10-01', date_to: '2026-10-31' };
@@ -46,7 +46,7 @@ export const CASES = [
     params: { maxage: 17, ShowDoB: 1, Showphone: 1, ShowEmail: 1, USSF_Show: 5 }, absent: ['ShowPhoto', 'ShowAddr', 'ShowZones', 'ShowLevels'],
     collect: between('9/1/2026', '9/30/2026') },
   { page: 'officials', query: 'Show Bill Moreau',
-    answer: o({ name: 'Bill Moreau' }), params: { RID: '503', Active: 'Active' } },
+    answer: o({ name: 'Bill Moreau' }), params: { RID: '503', Active: 'Active,Inactive' } },
 
   { page: 'games', query: 'show the next 5 games',
     answer: g({ date_from: TODAY }, { page_size: 5 }), params: { datequal: 'Between', Date: '12/29/2026', numgames: 5 } },
@@ -66,4 +66,40 @@ export const CASES = [
   // RefTown can't search on this, so the right answer is to say so.
   { page: 'officials', query: 'Which officials in Eugene are available this Saturday?', unsupported: true,
     answer: o({ zone: 'Eugene' }), params: { Active: 'Active', Zone: '5' } },
+
+  // Which page a request belongs on. Every case above is asked from both pages too.
+  { page: 'games', query: 'Show games with Bill Moreau',
+    answer: g({ official: 'Bill Moreau' }), also: [{ filters: { official: 'Bill Moreau', date_from: TODAY } }], params: { Official: '503' } },
+  { page: 'games', query: 'What is Karen Kowalczyk working this weekend?',
+    answer: g({ official: 'Karen Kowalczyk', date_from: '2027-01-02', date_to: '2027-01-03' }), params: { ...between('1/2/2027', '1/3/2027'), Official: '502' } },
+  { page: 'games', query: 'games this weekend with referee phone numbers',
+    answer: g({ date_from: '2027-01-02', date_to: '2027-01-03' }, { options: ['show official phone numbers'] }), params: { ...between('1/2/2027', '1/3/2027'), GameViewPN: 1 } },
+  { page: 'games', query: 'CUSC this weekend', from: ['games'],   // fits both pages, so it stays where it was typed
+    answer: g({ date_from: '2027-01-02', date_to: '2027-01-03', competition: 'CUSC' }), params: { ...between('1/2/2027', '1/3/2027'), Payor: '18125' } },
+  { page: 'officials', query: 'How old is Karen Kowalczyk?',
+    answer: o({ name: 'Karen Kowalczyk' }, {}, { columns_mode: 'add', columns: ['age'] }), also: [{ display: { columns_mode: 'only', columns: ['age'] } }],
+    params: { RID: '502', Active: 'Active,Inactive', ShowDoB: 1 } },
+  { page: 'officials', query: "what's Joe Kowalczyk's phone number",
+    answer: o({ name: 'Joe Kowalczyk' }, {}, { columns_mode: 'add', columns: ['phone'] }), also: [{ display: { columns_mode: 'only', columns: ['phone'] } }],
+    params: { RID: '501', Showphone: 1 } },
+  // On Games this can only mean the players, so U08 to U17 games there would be right too.
+  { page: 'officials', query: 'under 18 in Eugene', from: ['officials'],
+    answer: o({ age_max: '17', zone: 'Eugene' }), params: { Active: 'Active', maxage: 17, Zone: '5' } },
+
+  // Written after the first run, to check that fixes for its misses hold on other wording.
+  { page: 'officials', query: 'When did Karen Kowalczyk last log in?',
+    answer: o({ name: 'Karen Kowalczyk' }, {}, { columns_mode: 'add', columns: ['last login'] }), also: [{ display: { columns_mode: 'only', columns: ['last login'] } }],
+    params: { RID: '502', ShowStatus3: 3 } },
+  { page: 'games', query: 'CUSC games this weekend with a map',
+    answer: g({ date_from: '2027-01-02', date_to: '2027-01-03', competition: 'CUSC' }, { options: ['show map'] }), params: { ...between('1/2/2027', '1/3/2027'), Payor: '18125', MapEn: 1 } },
+  { page: 'games', query: 'NCSC games this weekend still looking for a ref',
+    answer: g({ date_from: '2027-01-02', date_to: '2027-01-03', competition: 'NCSC', open_duty: 'Center' }), params: { ...between('1/2/2027', '1/3/2027'), Payor: '18159', Unassigned: 1, DutyTitle: '1' } },
+
+  // A request like the first failed for Bill on the live site (2026-12-30).
+  { page: 'games', query: '10 most recent games officiated by Karen Kowalczyk',
+    answer: g({ official: 'Karen Kowalczyk', date_to: TODAY }, { page_size: 10, latest: true }), params: { ...between('1/1/2000', '12/29/2026'), Official: '502', numgames: 10 }, latest: 10 },
+  { page: 'games', query: "What was Bill Moreau's last game?",
+    answer: g({ official: 'Bill Moreau', date_to: TODAY }, { page_size: 1, latest: true }), params: { Date2: '12/29/2026', Official: '503', numgames: 1 }, latest: 1 },
+  { page: 'games', query: 'last 5 CUSC games in October',
+    answer: g({ ...oct, competition: 'CUSC' }, { page_size: 5, latest: true }), params: { ...between('10/1/2026', '10/31/2026'), Payor: '18125', numgames: 5 }, latest: 5 },
 ];
