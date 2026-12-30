@@ -14,6 +14,22 @@ Schedule > Games or Directories > Officials on RefTown.
 After a `git pull`, run `npm install && npm run build` again, click the reload arrow on the
 extension's card, and reload the RefTown page.
 
+### Safari
+
+For your own Mac; needs Xcode. One-time setup: in Xcode > Settings > Accounts add your Apple ID (a free
+one will do), then select its team, click **Manage Certificates**, and add an **Apple Development**
+certificate. Then:
+
+    npm run build:safari
+
+This wraps the extension in an app, signs it, installs it as `/Applications/RefTown Search.app` and
+opens it. Turn the extension on in Safari > Settings > Extensions, allow it on reftown.com, and save
+an API key from its toolbar button; Safari doesn't share the one saved in Chrome. Run the command again
+after a `git pull`, or when the certificate runs out (the command prints the date).
+
+Safari has no `storage.local.setAccessLevel`, so there the extension's own content script could read
+the API key. RefTown's page still can't.
+
 ## How it works
 
 1. `extension/content.js` draws the box and reads the form's menus and name lists off the page
