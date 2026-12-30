@@ -17,10 +17,11 @@ const stop = (message) => { console.error(message); process.exit(1); };
 
 // The team id is the OU of the certificate Xcode makes for an Apple ID.
 function signing() {
-  const hash = /([0-9A-F]{40}) "Apple Development/.exec(run('security', 'find-identity', '-v', '-p', 'codesigning'))?.[1];
-  if (!hash) stop('No Apple Development certificate found. Do the one-time setup under "Safari" in the README.');
-  const pems = run('security', 'find-certificate', '-a', '-c', 'Apple Development', '-p').match(/-----BEGIN[^]+?END CERTIFICATE-----/g);
-  const cert = pems.map((p) => new X509Certificate(p)).find((c) => c.fingerprint.replaceAll(':', '') === hash);
+  // Not find-identity -v: a new certificate only counts as valid once Xcode has signed with it.
+  const hashes = [...run('security', 'find-identity', '-p', 'codesigning').matchAll(/([0-9A-F]{40}) "Apple Development/g)].map((m) => m[1]);
+  const pems = hashes.length ? run('security', 'find-certificate', '-a', '-c', 'Apple Development', '-p').match(/-----BEGIN[^]+?END CERTIFICATE-----/g) : [];
+  const cert = pems.map((p) => new X509Certificate(p)).find((c) => hashes.includes(c.fingerprint.replaceAll(':', '')) && new Date(c.validTo) > new Date());
+  if (!cert) stop('No current Apple Development certificate found. Do the one-time setup under "Safari" in the README.');
   console.log(`Signing certificate is good until ${cert.validTo}. Run this again after that.`);
   return ['CODE_SIGN_STYLE=Automatic', 'CODE_SIGN_IDENTITY=Apple Development', `DEVELOPMENT_TEAM=${/^OU=(.+)$/m.exec(cert.subject)[1]}`];
 }
