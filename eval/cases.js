@@ -82,6 +82,16 @@ export const CASES = [
   { page: 'officials', query: "what's Joe Kowalczyk's phone number",
     answer: o({ name: 'Joe Kowalczyk' }, {}, { columns_mode: 'add', columns: ['phone'] }), also: [{ display: { columns_mode: 'only', columns: ['phone'] } }],
     params: { RID: '501', Showphone: 1 } },
-  { page: 'officials', query: 'under 18 in Eugene',
+  // On Games this can only mean the players, so U08 to U17 games there would be right too.
+  { page: 'officials', query: 'under 18 in Eugene', from: ['officials'],
     answer: o({ age_max: '17', zone: 'Eugene' }), params: { Active: 'Active', maxage: 17, Zone: '5' } },
+
+  // Written after the first run, to check that fixes for its misses hold on other wording.
+  { page: 'officials', query: 'When did Karen Kowalczyk last log in?',
+    answer: o({ name: 'Karen Kowalczyk' }, {}, { columns_mode: 'add', columns: ['last login'] }), also: [{ display: { columns_mode: 'only', columns: ['last login'] } }],
+    params: { RID: '502', ShowStatus3: 3 } },
+  { page: 'games', query: 'CUSC games this weekend with a map',
+    answer: g({ date_from: '2027-01-02', date_to: '2027-01-03', competition: 'CUSC' }, { options: ['show map'] }), params: { ...between('1/2/2027', '1/3/2027'), Payor: '18125', MapEn: 1 } },
+  { page: 'games', query: 'NCSC games this weekend still looking for a ref',
+    answer: g({ date_from: '2027-01-02', date_to: '2027-01-03', competition: 'NCSC', open_duty: 'Center' }), params: { ...between('1/2/2027', '1/3/2027'), Payor: '18159', Unassigned: 1, DutyTitle: '1' } },
 ];

@@ -67,6 +67,8 @@ const cost = (u, model) => {
   return p && (u.input_tokens * p[0] + u.output_tokens * p[1] + (u.cache_read_input_tokens ?? 0) * p[2] + (u.cache_creation_input_tokens ?? 0) * p[3]) / 1e6;
 };
 
+const typical = (rs) => (rs.length ? quantile(rs.map((r) => r.seconds), 0.5).toFixed(1) : '-');
+
 const summary = [];
 for (const model of models) {
   const results = cases.map(() => []);
@@ -95,7 +97,7 @@ for (const model of models) {
   const all = results.flat(), done = all.filter((r) => r.seconds);
   const secs = done.map((r) => r.seconds), costs = done.map((r) => total(r, (u) => cost(u, model)));
   summary.push({ model, passed: `${all.filter((r) => r.ok).length}/${all.length}`, 'always right': `${results.filter((rs) => rs.every((r) => r.ok)).length}/${cases.length}`,
-    'wrong page': all.filter((r) => r.wrongPage).length, 'typical s': quantile(secs, 0.5).toFixed(1), 'slowest 10% s': quantile(secs, 0.9).toFixed(1),
+    'wrong page': all.filter((r) => r.wrongPage).length, 'typical s': typical(done.filter((r) => r.usages.length === 1)), 'typical s, switched': typical(done.filter((r) => r.usages.length > 1)), 'slowest 10% s': quantile(secs, 0.9).toFixed(1),
     'tokens out': Math.round(mean(done.map((r) => total(r, (u) => u.output_tokens)))), 'of it thinking': Math.round(mean(done.map((r) => total(r, thought)))),
     'cents/query': costs.some(Number.isNaN) || !costs.length ? '?' : (mean(costs) * 100).toFixed(3) });
 }
