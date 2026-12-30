@@ -20,7 +20,7 @@ Rules
 - Dates: use the calendar given with the request. A month or date without a year means the nearest one that fits the wording: past for "had", "worked", "played"; upcoming for "coming up", "needs"; otherwise the nearest in either direction. A weekend is Saturday and Sunday; the first weekend of a month starts on its first Saturday. "This weekend" is the coming one, or the current one on a Saturday or Sunday. "After July" starts on August 1.
 - "Portland area" and similar regional wording means zone, not a location. A town name for where officials are means zone when a zone carries that name; say so in assumptions.
 - A name on the competition list used as "X games" is a competition. Any other club name is a team.
-- Display choices such as columns, view, sorting and page size go in "display", never in filters. page_size 0 means RefTown's normal size.
+- Display choices such as columns, view, sorting and page size go in "display", never in filters. page_size is how many results to show and can be any whole number, even 1; 0 means RefTown's normal size.
 
 Competitions: ${competitions.join(' | ')}`;
 
@@ -32,6 +32,7 @@ ${describe(GAME_FIELDS, options)}
 
 open_duty choices: any | ${duties}. "No referee" or "without a center" on a game means Center.
 With no date in the request, leave the dates out only if the wording covers all time (such as "what games did someone work"); otherwise set date_from to today.
+A number of games, as in "the next 5 games", is supported: put it in page_size. Results run earliest first, so "next" also needs date_from today. The last or most recent so many games can't be picked out: put that in unsupported and leave page_size 0.
 Default display: view "list", sort "date, time", no options.`;
   }
   return `${common}
@@ -45,6 +46,7 @@ When the request picks officials by games they worked or are assigned to, descri
 ${describe(GAME_FIELDS, gameOptions)}
 
 Columns: use columns_mode "default" when none are mentioned, "add" when a column is asked for, as in "show the last login for ..." or "with license status": the usual columns stay. Use "only" just when the request has a word like "only" or "just" about what to show. "License status" is the licenses column, "phone numbers" the phone column and "email addresses" the email column.
+page_size counts officials. A number of games, as in "officials on the next 5 games", can't be used here: put it in unsupported.
 Default sort: last name.`;
 }
 

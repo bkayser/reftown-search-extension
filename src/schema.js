@@ -4,7 +4,7 @@ const obj = (properties) => ({ type: 'object', properties, required: Object.keys
 const oneOf = (map, ...extra) => ({ type: 'string', enum: [...extra, ...Object.keys(map)] });
 const filters = (fields) => ({ type: 'array', items: obj({ field: oneOf(fields), values: { type: 'array', items: { type: 'string' } } }) });
 const notes = { type: 'array', items: { type: 'string' } };
-const pageSize = { type: 'integer', enum: [0, 10, 25, 50, 100, 250, 500] };
+const pageSize = { type: 'integer' };   // any count; the prompt explains 0
 
 // What the model returns: labels and typed names, never RefTown IDs or parameters.
 export const SCHEMAS = {
