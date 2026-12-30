@@ -40,7 +40,9 @@ function compile(filters, fields, ctx, options, out) {
   };
   const person = (field, typed, people) => {
     const picked = ctx.picks?.[`${field}:${typed}`];
-    if (picked !== undefined) return people.find((p) => String(p.id) === String(picked)) ?? null;
+    // A pick kept from an earlier day may since have left the list; then match the name afresh.
+    const known = picked !== undefined && people.find((p) => String(p.id) === String(picked));
+    if (known) return known;
     const hits = matchPerson(typed, people);
     if (!hits.length) problems.push(`I can't find anyone named "${typed}".`);
     if (hits.length > 1) choices.push({ field, typed, matches: hits.map(({ id, name }) => ({ id, name })) });
