@@ -2,6 +2,10 @@
 
 A browser extension that adds a plain-language search box to RefTown's Games and Officials pages.
 
+> [!WARNING]
+> This is a personal experiment. It is unofficial, unsupported and not affiliated with RefTown, and it
+> comes with no warranty. Read the [disclaimer](#disclaimer) before you use it.
+
 ## Install
 
 Whichever browser you use, first build the extension, which needs Node.js:
@@ -114,3 +118,13 @@ Use made-up people in tests and cases. Real officials are often minors.
 - A sort that isn't on RefTown's own list silently becomes Date/Time.
 - `schoolor=1` ORs payor and location too, so "either side" can't be combined with them.
 - Long URLs get a 404 (5,316 characters failed, 1,773 worked). A roster search sent by POST worked with 930 ids.
+
+## Disclaimer
+
+- This extension is an experiment, shared as is. It isn't advertised, promoted, sold or supported.
+- It is not officially supported or endorsed by the owners of reftown.com.
+- Use of this extension is subject to RefTown's
+  [terms and conditions](https://reftown.com/termsconditions.asp).
+- The author makes no assurances that it is correct. Use it at your own risk.
+- Each search sends the words you type to Anthropic under your own account. You assume all privacy
+  risks of using Anthropic's services to perform searches.
