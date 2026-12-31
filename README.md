@@ -2,7 +2,7 @@
 
 A browser extension that adds a plain-language search box to RefTown's Games and Officials pages.
 
-<img src="docs/search-box.png" width="760" alt="The search box, with a request typed in: Games after 5 pm in Portland the first weekend in October, sorted by location">
+<img src="docs/search-box.png" width="900" alt="The search box on RefTown's Officials Directory page, with a typed request and its results. The official's details are covered.">
 
 > [!WARNING]
 > This is a personal experiment. It is unofficial, unsupported and not affiliated with RefTown, and it
@@ -136,3 +136,8 @@ Use made-up people in tests and cases. Real officials are often minors.
 - Names you type in a search go to Anthropic too, and many officials are minors. Handling officials'
   information properly, under your association's rules, is up to you.
 - Anthropic bills each search to your own account. What it costs is your responsibility.
+
+## License
+
+Copyright 2026 Bill Kayser. [PolyForm Strict License 1.0.0](LICENSE.md): you may use this for
+noncommercial purposes, but not distribute it, change it or build on it.
