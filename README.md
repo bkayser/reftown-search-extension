@@ -4,6 +4,9 @@ A browser extension that adds a plain-language search box to RefTown's Games and
 
 <img src="docs/search-box.png" width="900" alt="The search box on RefTown's Officials Directory page, with a typed request and its results. The official's details are covered.">
 
+[Watch the demo](demo/reftown-search-demo.mp4) (95 seconds, no sound): seven searches typed on the live site, with
+personal details blurred.
+
 > [!WARNING]
 > This is a personal experiment. It is unofficial, unsupported and not affiliated with RefTown, and it
 > comes with no warranty. Read the [disclaimer](#disclaimer) before you use it.
