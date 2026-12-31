@@ -3,7 +3,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { interpret } from '../src/interpret.js';
 import { remember } from '../src/history.js';
 
-chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+// Safari has no setAccessLevel. There the content script could read the key, though it never does; the page still can't.
+chrome.storage.local.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' });
 chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
 
 const explain = (e) => {

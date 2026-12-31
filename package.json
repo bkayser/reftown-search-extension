@@ -1,6 +1,7 @@
 {
   "name": "reftown-search-extension",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
   "version": "0.1.0",
   "type": "module",
   "description": "Plain-language search for RefTown's Games and Officials pages",
@@ -8,6 +9,7 @@
     "test": "node --test test/*.test.js",
     "eval": "node eval/run.js",
     "build": "node build.js",
+    "build:safari": "node safari.js",
     "test:browser": "node test/browser.js"
   },
   "devDependencies": {
