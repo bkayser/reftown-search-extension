@@ -1,34 +1,75 @@
 # reftown-search-extension
 
-A Chrome extension that adds a plain-language search box to RefTown's Games and Officials pages.
+A browser extension that adds a plain-language search box to RefTown's Games and Officials pages.
 
 ## Install
+
+Whichever browser you use, first build the extension, which needs Node.js:
 
     npm install
     npm run build
 
-In Chrome open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and pick
-the `dist` folder. Click the extension's toolbar icon and save an Anthropic API key. Then open
-Schedule > Games or Directories > Officials on RefTown.
+Then follow the steps for your browser, [get an API key](#get-a-claude-api-key), and save it from the
+extension's toolbar icon. Each browser keeps its own copy of the key. The search box appears on
+Schedule > Games and Directories > Officials on RefTown.
+
+### Chrome (tested)
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and pick the `dist` folder.
 
 After a `git pull`, run `npm install && npm run build` again, click the reload arrow on the
 extension's card, and reload the RefTown page.
 
-### Safari
+### Safari (tested)
 
-For your own Mac; needs Xcode. One-time setup: in Xcode > Settings > Accounts add your Apple ID (a free
-one will do), then select its team, click **Manage Certificates**, and add an **Apple Development**
-certificate. Then:
+For your own Mac; needs Xcode.
 
-    npm run build:safari
+1. Once only: in Xcode > Settings > Accounts add your Apple ID (a free one will do), select its team,
+   click **Manage Certificates**, and add an **Apple Development** certificate.
+2. Run `npm run build:safari`. It wraps the extension in an app, signs it, installs it as
+   `/Applications/RefTown Search.app` and opens it.
+3. Turn the extension on in Safari > Settings > Extensions, and allow it on reftown.com.
 
-This wraps the extension in an app, signs it, installs it as `/Applications/RefTown Search.app` and
-opens it. Turn the extension on in Safari > Settings > Extensions, allow it on reftown.com, and save
-an API key from its toolbar button; Safari doesn't share the one saved in Chrome. Run the command again
-after a `git pull`, or when the certificate runs out (the command prints the date).
+After a `git pull`, run `npm install && npm run build:safari`. Run it again too when the certificate
+runs out (the command prints the date).
 
 Safari has no `storage.local.setAccessLevel`, so there the extension's own content script could read
 the API key. RefTown's page still can't.
+
+### Edge (untested)
+
+Edge is built on Chromium, so the Chrome build should work, but nobody has tried it.
+
+1. Open `edge://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and pick the `dist` folder.
+
+After a `git pull`, run `npm install && npm run build` again, click **Reload** on the extension's
+card, and reload the RefTown page.
+
+## Get a Claude API key
+
+The extension sends each search to Claude with your own API key, and Anthropic bills you for what it
+uses. API use is billed separately from a Claude subscription, and a Claude login won't work in place
+of a key. Steps checked against Anthropic's documentation in December 2026.
+
+1. Sign in to the [Claude Console](https://platform.claude.com/). If you're new to Claude, create an
+   account there. You don't need a Claude subscription.
+2. Pay for API use. On the [Billing](https://platform.claude.com/spending/billing) page, buy credits;
+   the minimum is $5. If you have a Max, Ultra or Team plan, you may not need to: those plans include
+   [monthly API credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers),
+   claimed under Settings > Billing on claude.ai (on a Team plan, by an owner). Free and Pro plans don't.
+3. Set a low **Monthly spend limit** on the
+   [Spend limits](https://platform.claude.com/spending/spend-limits) page.
+4. On the [API keys](https://platform.claude.com/keys/api-keys) page click **Create key**. If it first
+   offers other ways to connect, click **Somewhere else**. Name the key, link it to your own name, and
+   for **Scope** pick a single workspace; a key scoped to **Organization** won't work here. When the key
+   expires you'll need a new one.
+5. Copy the key, which starts with `sk-ant-`. The Console shows it only once.
+6. Click the extension's toolbar icon, paste the key and click **Save**. Reload any open RefTown page.
+
+If you use Claude through an employer, an administrator may have to create the key. Anthropic's own
+instructions are at [Get your Claude API key](https://platform.claude.com/docs/en/get-api-key).
 
 ## How it works
 
